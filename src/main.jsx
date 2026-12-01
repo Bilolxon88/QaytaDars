@@ -5,7 +5,8 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/newsreader';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, topics as catalog, subjects } from '../data/topics';
-import { EnglishPronunciation, ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
+import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
+import { englishSubject, lessonSpeech, questionSpeechParts } from '../data/speech.js';
 import './style.css';
 
 const Context = createContext(null);
@@ -291,10 +292,12 @@ function Auth({ signup, complete }) {
   const [role, setRole] = useState('student');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   async function submit(event) {
     event.preventDefault();
     setBusy(true); setError('');
     const body = Object.fromEntries(new FormData(event.currentTarget));
+    body.username = body.username.trim();
     try { complete((await api(signup ? '/register' : '/login', { ...body, role })).user); }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
@@ -305,9 +308,12 @@ function Auth({ signup, complete }) {
       <form className="form" onSubmit={submit}>
         {signup && <><div className="segments" aria-label="Akkaunt turi">{[['student','O‘quvchi'],['teacher','O‘qituvchi']].map(([id,label]) => <button type="button" key={id} className={role === id ? 'selected' : ''} aria-pressed={role === id} onClick={() => setRole(id)}>{label}</button>)}</div>
           <label>Ism<input name="name" autoComplete="given-name" required minLength={2} maxLength={55} /></label></>}
-        <label>Foydalanuvchi nomi<input name="username" autoComplete="username" autoCapitalize="none" required minLength={3} maxLength={32} /></label>
-        {signup && <small>Lotin harflari, raqam, nuqta, pastki chiziq yoki tire ishlating.</small>}
-        <label>Parol<input type="password" name="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : 1} maxLength={128} /></label>
+        <label>Foydalanuvchi nomi<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} autoCorrect="off" aria-describedby="auth-username-hint" required minLength={3} maxLength={32} /></label>
+        <small id="auth-username-hint">{signup ? 'Lotin harflari, raqam, nuqta, pastki chiziq yoki tire ishlating.' : 'Ro‘yxatdan o‘tishda tanlagan foydalanuvchi nomingni yoz. Bu to‘liq isming emas.'}</small>
+        <div className="auth-password">
+          <label>Parol<input type={showPassword ? 'text' : 'password'} name="password" autoComplete={signup ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} autoCorrect="off" required minLength={signup ? 8 : 1} maxLength={128} /></label>
+          <button className="button subtle" type="button" onClick={() => setShowPassword(previous => !previous)}>{showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}</button>
+        </div>
         {signup && role === 'student' && <label>Sinf<GradeSelect name="grade" defaultValue={9} /></label>}
         <Alert text={error} /><button className="button" disabled={busy}>{busy ? 'Biroz kuting…' : signup ? 'Akkaunt yaratish' : 'Kirish'}</button>
       </form>
@@ -317,21 +323,25 @@ function Auth({ signup, complete }) {
 
 const readingStyles = [['simple','Sodda'],['detail','Batafsil'],['example','Hayotiy misol']];
 
-function englishQuestion({ prompt, options }) {
-  const cloze = prompt.includes('___') && /^[a-z][a-z0-9 .,!?’'_-]*$/i.test(prompt);
-  return [cloze ? '«' + prompt + '»' : prompt, ...options.map(option => '«' + option + '»')].join('\n');
+function LessonAudio({ text, label, lesson }) {
+  return <ListenButton text={text} label={label} clips={lesson.id === 'present'}
+    parts={lesson.subject === englishSubject ? lessonSpeech(text, lesson.subject) : undefined} />;
+}
+
+function QuestionAudio({ question, lesson }) {
+  return <ListenButton text={questionSpeech(question)} label="Savol va variantlarni tingla" clips={lesson.id === 'present'}
+    parts={lesson.subject === englishSubject ? questionSpeechParts(question, lesson.subject, question.englishSpeech) : undefined} />;
 }
 
 function Preparation({ lesson, questions }) {
-  const spoken = questions.map(({ skill, study }) => skill + '. ' + study).join('\n');
+  const spoken = questions.map(({ skill, study }) => lesson.subject === englishSubject ? study : skill + '. ' + study).join('\n');
   return <section aria-label="Testga tayyorgarlik" className="test-preparation">
     <h2>Testdan oldin bilib ol</h2>
     <div className="note"><Lightbulb size={21} aria-hidden="true" /><div><strong>Yechilgan misol</strong>
-      <p className="lesson-text">{lesson.example}</p><ListenButton text={lesson.example} label="Misolni tingla" />
-      {lesson.subject === 'Ingliz tili' && <EnglishPronunciation text={lesson.example} />}
+      <p className="lesson-text">{lesson.example}</p><LessonAudio text={lesson.example} label="Misolni tingla" lesson={lesson} />
     </div></div>
     {questions.length > 0 && <><h3>Testda kerak bo‘ladigan qoidalar</h3>
-      <ListenButton text={spoken} label="Qoidalarni tingla" />
+      <LessonAudio text={spoken} label="Qoidalarni tingla" lesson={lesson} />
       <ol className="lesson-text">{questions.map(({ index, skill, study }) => <li key={index}><strong>{skill}:</strong> {study}</li>)}</ol>
     </>}
   </section>;
@@ -419,8 +429,7 @@ function Lesson({ id, assignmentId }) {
         <div><span className="tag">{lesson.subject} · {lesson.grade}-sinf</span><h1>{lesson.title}</h1>
           <div className="segments reading-tabs" aria-label="Tushuntirish uslubi">{readingStyles.map(([value,label]) => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{label}</button>)}</div>
           <div className="lesson-text">{lesson[mode]}</div>
-          <ListenButton text={lesson[mode]} label="Darsni tingla" />
-          {lesson.subject === 'Ingliz tili' && mode !== 'example' && <EnglishPronunciation text={lesson[mode]} />}
+          <LessonAudio text={lesson[mode]} label="Darsni tingla" lesson={lesson} />
           <TutorEntry lesson={lesson} />
           <Preparation lesson={lesson} questions={studyQuestions} />
           <button className="button" onClick={() => changePhase('mashq')}>Mashqni boshlash</button></div>
@@ -434,8 +443,7 @@ function Lesson({ id, assignmentId }) {
     {phase === 'test' && <div className="quiz-wrap">
       <div className="quiz-top"><span className="tag">{lesson.subject}</span><span>Savol {index + 1} / {lesson.questions.length}</span></div><progress value={index} max={lesson.questions.length} aria-label="Test jarayoni" />
       <h1>{lesson.questions[index].prompt}</h1>
-      <ListenButton text={questionSpeech(lesson.questions[index])} label="Savol va variantlarni tingla" />
-      {lesson.subject === 'Ingliz tili' && <EnglishPronunciation text={englishQuestion(lesson.questions[index])} />}
+      <QuestionAudio question={lesson.questions[index]} lesson={lesson} />
       <Options options={lesson.questions[index].options} selection={selection} choose={setSelection} />
       <Alert text={error} />
       <button className="button" disabled={selection === null || busy} onClick={submitQuiz}>{busy ? 'Tekshirilmoqda…' : index + 1 === lesson.questions.length ? 'Natijani ko‘rish' : 'Keyingi savol'}</button>
@@ -583,8 +591,9 @@ function Retry({ id, index, assignmentId, onSuccess, onSkip }) {
     <div className="note"><Lightbulb size={21} /><div><strong>Qoidani takrorla</strong><p>Bu ko‘nikma uchun yangi savol tayyor bo‘lmadi.</p>{data.study && <><p>{data.study}</p><ListenButton text={data.study} label="Qoidani tingla" /></>}</div></div>
     {onSkip && <button className="button subtle spaced" onClick={onSkip}>Davom etish</button>}
   </div>;
-  return <div className="retry"><h2>{data.prompt}</h2><ListenButton text={questionSpeech(data)} label="Savol va variantlarni tingla" /><Options options={data.options} selection={selected} choose={value => { setSelected(value); setResult(null); }} disabled={Boolean(result?.correct)} />
-    {result && <div className={result.correct ? 'note success' : 'note'}>{result.correct ? <Check size={21} /> : <Lightbulb size={21} />}<div><strong>{result.correct ? 'To‘g‘ri!' : 'Yana urinib ko‘r'}</strong><p>{result.explanation}</p><ListenButton text={result.explanation} label="Izohni tingla" /></div></div>}
+  const lesson = { id, subject: data.subject };
+  return <div className="retry"><h2>{data.prompt}</h2><QuestionAudio question={data} lesson={lesson} /><Options options={data.options} selection={selected} choose={value => { setSelected(value); setResult(null); }} disabled={Boolean(result?.correct)} />
+    {result && <div className={result.correct ? 'note success' : 'note'}>{result.correct ? <Check size={21} /> : <Lightbulb size={21} />}<div><strong>{result.correct ? 'To‘g‘ri!' : 'Yana urinib ko‘r'}</strong><p>{result.explanation}</p><LessonAudio text={result.explanation} label="Izohni tingla" lesson={lesson} /></div></div>}
     <Alert text={message} />{!result?.correct && <button className="button" onClick={answer} disabled={selected === null || busy || Boolean(result)}>Javobni tekshirish</button>}</div>;
 }
 

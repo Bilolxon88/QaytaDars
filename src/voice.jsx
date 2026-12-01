@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Square, Volume2 } from 'lucide-react';
 import VoiceWorker from './voice-worker.js?worker';
+import { englishClipPath } from '../data/speech.js';
 
 const VoiceContext = createContext(null);
 export const useVoice = () => useContext(VoiceContext);
@@ -16,26 +17,33 @@ export function VoiceProvider({ children }) {
   const worker = useRef(null);
   const audio = useRef(null);
   const active = useRef(null);
+  const program = useRef(null);
   const sequence = useRef(0);
   const [status, setStatus] = useState(null);
 
-  function stop(owner, error = '') {
+  function stopPart(owner, error = '') {
     const job = active.current;
     if (!job || (owner && job.owner !== owner)) return;
     active.current = null;
+    job.controller.abort();
     clearTimeout(job.timeout);
     if (job.source) job.source.stop();
     if (job.synthesis) job.synthesis.cancel();
     worker.current?.postMessage({ id: ++sequence.current });
-    setStatus(null);
     job.complete(error);
+  }
+
+  function stop(owner) {
+    if (owner && program.current?.owner !== owner) return;
+    program.current = null;
+    stopPart(owner);
+    setStatus(null);
   }
 
   function finish(id, error = '') {
     const job = active.current;
     if (job?.id !== id) return;
-    stop(job.owner, error);
-    if (error) setStatus({ owner: job.owner, error });
+    stopPart(job.owner, error);
   }
 
   function prepare() {
@@ -44,34 +52,67 @@ export function VoiceProvider({ children }) {
     return audio.current.resume();
   }
 
-  function start(owner, text, language) {
-    stop();
+  function playBuffer(job, context, buffer) {
+    if (active.current !== job) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => {
+      job.source = null;
+      finish(job.id);
+    };
+    source.start();
+    clearTimeout(job.timeout);
+    job.source = source;
+    setStatus({ owner: job.owner, state: 'playing' });
+  }
+
+  function playEnglish(job, text) {
+    const synthesis = window.speechSynthesis;
+    const voices = synthesis?.getVoices() ?? [];
+    const local = voices.filter(item => item.localService && /^en(?:-|_|$)/i.test(item.lang));
+    const english = local.find(item => /^en-US$/i.test(item.lang)) || local[0];
+    if (!english) {
+      finish(job.id, 'Yangi darslardagi inglizcha gaplar uchun qurilmada inglizcha ovoz kerak.');
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = english;
+    utterance.lang = english.lang;
+    utterance.rate = 0.9;
+    utterance.onstart = () => { if (active.current === job) setStatus({ owner: job.owner, state: 'playing' }); };
+    utterance.onend = () => finish(job.id);
+    utterance.onerror = () => finish(job.id, speechError);
+    job.synthesis = synthesis;
+    job.utterance = utterance;
+    synthesis.speak(utterance);
+  }
+
+  function startPart(owner, text, language, clips) {
     const id = ++sequence.current;
     let complete;
     const playing = new Promise(resolve => { complete = resolve; });
-    const job = { id, owner, complete };
+    const job = { id, owner, complete, controller: new AbortController() };
     active.current = job;
     setStatus({ owner, state: 'loading' });
+    job.timeout = setTimeout(() => finish(id, speechError), 45000);
     try {
       if (language === 'en') {
-        const synthesis = window.speechSynthesis;
-        const local = synthesis?.getVoices().filter(item => item.localService && /^en(?:-|_|$)/i.test(item.lang)) ?? [];
-        const english = local.find(item => /^en-US$/i.test(item.lang)) || local[0];
-        if (!english) {
-          finish(id, 'Qurilmada inglizcha ovoz topilmadi. Qurilma sozlamalaridan inglizcha ovoz qo‘shib ko‘r.');
-          return playing;
+        if (clips) {
+          const ready = prepare();
+          const context = audio.current;
+          void (async () => {
+            const [response] = await Promise.all([fetch(englishClipPath(text), { signal: job.controller.signal }), ready]);
+            if (!response.ok) throw new Error('English audio unavailable');
+            const buffer = await context.decodeAudioData(await response.arrayBuffer());
+            playBuffer(job, context, buffer);
+          })().catch(() => {
+            if (active.current !== job) return;
+            try { playEnglish(job, text); } catch { finish(id, speechError); }
+          });
+        } else {
+          playEnglish(job, text);
         }
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice = english;
-        utterance.lang = english.lang;
-        utterance.rate = 0.85;
-        utterance.onstart = () => { if (active.current?.id === id) setStatus({ owner, state: 'playing' }); };
-        utterance.onend = () => finish(id);
-        utterance.onerror = () => finish(id, speechError);
-        job.synthesis = synthesis;
-        job.utterance = utterance;
-        job.timeout = setTimeout(() => finish(id, speechError), 45000);
-        synthesis.speak(utterance);
         return playing;
       }
       const ready = prepare();
@@ -94,17 +135,7 @@ export function VoiceProvider({ children }) {
               buffer.copyToChannel(part, 0, offset);
               offset += part.length + gap;
             }
-            const source = context.createBufferSource();
-            source.buffer = buffer;
-            source.connect(context.destination);
-            source.onended = () => {
-              current.source = null;
-              finish(data.id);
-            };
-            source.start();
-            clearTimeout(current.timeout);
-            current.source = source;
-            setStatus({ owner: current.owner, state: 'playing' });
+            playBuffer(current, context, buffer);
           } catch { finish(data.id, speechError); }
         };
         worker.current.onerror = () => {
@@ -114,10 +145,27 @@ export function VoiceProvider({ children }) {
         };
       }
       job.ready = ready;
-      job.timeout = setTimeout(() => finish(id, speechError), 45000);
       worker.current.postMessage({ id, text: normalize(text) });
     } catch { finish(id, speechError); }
     return playing;
+  }
+
+  async function start(owner, text, parts, clips) {
+    stop();
+    const current = { owner };
+    program.current = current;
+    let firstError = '';
+    for (const part of parts ?? [{ text, language: 'uz' }]) {
+      if (program.current !== current) break;
+      if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
+      const error = await startPart(owner, part.text, part.language, clips);
+      firstError ||= error;
+    }
+    if (program.current === current) {
+      program.current = null;
+      setStatus(firstError ? { owner, error: firstError } : null);
+    }
+    return firstError;
   }
 
   useEffect(() => () => {
@@ -125,6 +173,9 @@ export function VoiceProvider({ children }) {
     worker.current?.terminate();
     audio.current?.close().catch(() => {});
     const synthesis = active.current?.synthesis;
+    active.current?.controller.abort();
+    active.current?.complete('');
+    program.current = null;
     active.current = null;
     synthesis?.cancel();
   }, []);
@@ -132,7 +183,7 @@ export function VoiceProvider({ children }) {
   return <VoiceContext.Provider value={{ status, start, stop, prepare }}>{children}</VoiceContext.Provider>;
 }
 
-export function ListenButton({ text, label = 'Tingla', language }) {
+export function ListenButton({ text, label = 'Tingla', parts, clips }) {
   const { status, start, stop } = useContext(VoiceContext);
   const id = useId();
   const stopRef = useRef(stop);
@@ -142,20 +193,12 @@ export function ListenButton({ text, label = 'Tingla', language }) {
   const mine = status?.owner === id ? status : null;
   const playing = Boolean(mine?.state);
   return <div className="voice-control">
-    <button className="button subtle voice-button" type="button" onClick={() => playing ? stop(id) : start(id, text, language)}>
+    <button className="button subtle voice-button" type="button" onClick={() => playing ? stop(id) : start(id, text, parts, clips)}>
       {playing ? <Square size={15} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
       {playing ? 'Ovozni to‘xtatish' : label}
     </button>
     <span className="voice-status" role="status">{mine?.state === 'loading' ? 'Ovoz tayyorlanmoqda…' : mine?.state === 'playing' ? 'O‘qilmoqda…' : mine?.error}</span>
   </div>;
-}
-
-export function EnglishPronunciation({ text }) {
-  useEffect(() => { window.speechSynthesis?.getVoices(); }, []);
-  const phrases = [...text.matchAll(/«([^»]+)»|“([^”]+)”/gu)].map(match => match[1] || match[2]);
-  const english = [...new Set(phrases.filter(phrase => /^[a-z][a-z0-9 .,!?’'_-]*$/i.test(phrase)))];
-  return <ListenButton text={english.map(phrase => phrase.replace(/_+/g, ' … ').replace(/[.!?]+$/, '') + '.').join(' ')}
-    language="en" label="Inglizcha talaffuzni tingla" />;
 }
 
 export const questionSpeech = ({ prompt, options }) => [prompt, ...(options ?? []).map((option, index) =>

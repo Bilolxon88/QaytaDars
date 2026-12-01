@@ -168,6 +168,9 @@ main { flex: 1; }
 .form label { display: grid; gap: .38rem; min-width: 0; font-size: .92rem; font-weight: 610; }
 .form input { width: 100%; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; min-height: 44px; padding: .63rem .72rem; }
 .form > small { color: var(--muted); margin-top: -.52rem; }
+.auth-password { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .55rem; }
+.auth-password label { flex: 1 0 10rem; }
+.auth-password button { min-height: 44px; }
 .form .alert { margin: 0; }
 .segments { display: flex; gap: .37rem; flex-wrap: wrap; }
 .segments button, .reading-nav button { padding: .52rem .75rem; font-size: .92rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }

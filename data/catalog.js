@@ -1,9 +1,11 @@
 import { topics } from './topics.js';
 
-const question = (skill, prompt, options, correct, explanation, retryPrompt, retryOptions, retryCorrect, retryExplanation) => ({
+const question = (skill, prompt, options, correct, explanation, retryPrompt, retryOptions, retryCorrect, retryExplanation, speech) => ({
   skill, prompt, options, correct, explanation,
+  ...(speech?.main && { englishSpeech: speech.main }),
   hints: [skill + ' qoidasini esla.', retryExplanation],
-  retry: { prompt: retryPrompt, options: retryOptions, correct: retryCorrect, explanation: retryExplanation },
+  retry: { prompt: retryPrompt, options: retryOptions, correct: retryCorrect, explanation: retryExplanation,
+    ...(speech?.retry && { englishSpeech: speech.retry }) },
 });
 
 const studyNotes = {
@@ -29,11 +31,11 @@ const studyNotes = {
     'Yo‘l o‘z nomini muhim savdo tovari bo‘lgan ipakdan olgan. Unda ziravorlar va boshqa mahsulotlar ham tashilgan.',
   ],
   present: [
-    'I, you, we, they bilan have; he, she, it bilan has ishlatiladi. Masalan: “They have arrived” va “It has started”.',
-    'Have yoki has dan keyin fe’lning uchinchi shakli keladi. Masalan: write → written, read → read, go → gone.',
-    'Yesterday va last Monday kabi tugagan aniq vaqt aytilsa, odatda Past Simple ishlatiladi: “We arrived yesterday”.',
-    'Present Perfect ishning hozirgi natijasini bildirishi mumkin: “He has opened the window” gapida deraza hozir ochiq.',
-    'Savolda have yoki has ega oldiga chiqadi, keyin fe’lning uchinchi shakli keladi: “Have they arrived?” yoki “Has Maya eaten?”',
+    '«I», «you», «we», «they» bilan «have»; «he», «she», «it» bilan «has» ishlatiladi. Masalan: “They have arrived” va “It has started”.',
+    '«Have» yoki «has» dan keyin fe’lning uchinchi shakli keladi. Masalan: «write» → «written», «I read books» → «I have read this book», «go» → «gone».',
+    '«Yesterday» va «last Monday» kabi tugagan aniq vaqt aytilsa, odatda «Past Simple» ishlatiladi: “We arrived yesterday”.',
+    '«Present Perfect» ishning hozirgi natijasini bildirishi mumkin: “He has opened the window” gapida deraza hozir ochiq.',
+    'Savolda «have» yoki «has» ega oldiga chiqadi, keyin fe’lning uchinchi shakli keladi: “Have they arrived?” yoki “Has Maya eaten?”',
   ],
 };
 
@@ -78,15 +80,19 @@ export const catalog = [
       question('Savdo mahsulotlari','Nega yo‘l nomida ipak bor?',['Ipak muhim savdo tovari bo‘lgan','Unda faqat ipak tashilgan','Yo‘l ipakdan yasalgan'],0,'Ipak muhim tovar bo‘lgan, turli boshqa tovarlar ham savdo qilingan.','Yo‘l bo‘ylab qaysi mahsulotlar tashilishi mumkin edi?',['Faqat ipak','Ipak, ziravor va boshqa tovarlar','Faqat tosh'],1,'Savdo tarmog‘i turli mahsulotlarni bog‘lagan.'),
     ] },
   {
-    simple:'Kalitingni yo‘qotgansan va u hozir ham yo‘q. Inglizchada hozirgi natijani aytish uchun «I have lost my key» deysan. Bu Present Perfect zamoni.',
-    detail:'1. Egani top: «I», «you», «we», «they» bilan «have»; «he», «she», «it» bilan «has».\n2. Fe’lning uchinchi shaklini qo‘sh. Masalan, «lose» fe’lining uchinchi shakli «lost».\n3. «Yesterday» kabi tugagan vaqt aytilsa, odatda Past Simple ishlat: «I lost my key yesterday».',
+    simple:'Kalitingni yo‘qotgansan va u hozir ham yo‘q. Inglizchada hozirgi natijani aytish uchun «I have lost my key» deysan. Bu «Present Perfect» zamoni.',
+    detail:'1. Egani top: «I», «you», «we», «they» bilan «have»; «he», «she», «it» bilan «has».\n2. Fe’lning uchinchi shaklini qo‘sh. Masalan, «lose» fe’lining uchinchi shakli «lost».\n3. «Yesterday» kabi tugagan vaqt aytilsa, odatda «Past Simple» ishlat: «I lost my key yesterday».',
     example:'1. Vaziyat: Maya derazani ochgan, deraza hozir ochiq.\n2. Maya — «she», shuning uchun «has» tanlaymiz. «Open» fe’lining uchinchi shakli — «opened».\n3. Natija: «Maya has opened the window». Ya’ni Maya derazani ochgan va natija hozir ko‘rinib turibdi.',
     questions:[
-      question('Have va has','She ___ finished her homework.',['have','has','is'],1,'She bilan has ishlatiladi.','He ___ visited London.',['has','have','does'],0,'He bilan has ishlatiladi.'),
-      question('Fe’l shakli','I have ___ the book.',['read','reading','reads'],0,'Present Perfect’da fe’lning uchinchi shakli ishlatiladi.','We have ___ home.',['went','gone','going'],1,'Go fe’lining uchinchi shakli gone.'),
-      question('Aniq vaqt','Qaysi birikma odatda Past Simple bilan keladi?',['ever','since 2020','yesterday'],2,'Yesterday tugagan aniq vaqtni bildiradi.','“Last Monday” bilan qaysi zamon mos?',['Past Simple','Present Perfect','Future Simple'],0,'Last Monday tugagan aniq vaqt.'),
+      question('Have va has','She ___ finished her homework.',['have','has','is'],1,'«She» bilan «has» ishlatiladi.','He ___ visited London.',['has','have','does'],0,'«He» bilan «has» ishlatiladi.',
+        { main: { prompt: true, options: true }, retry: { prompt: true, options: true } }),
+      question('Fe’l shakli','I have ___ the book.',['read','reading','reads'],0,'«Present Perfect» zamonida fe’lning uchinchi shakli ishlatiladi: «I have read the book».','We have ___ home.',['went','gone','going'],1,'«Go» fe’lining uchinchi shakli «gone».',
+        { main: { prompt: true, options: true, readAsPast: true }, retry: { prompt: true, options: true } }),
+      question('Aniq vaqt','Qaysi birikma odatda «Past Simple» bilan keladi?',['ever','since 2020','yesterday'],2,'«Yesterday» tugagan aniq vaqtni bildiradi.','“Last Monday” bilan qaysi zamon mos?',['Past Simple','Present Perfect','Future Simple'],0,'«Last Monday» tugagan aniq vaqt.',
+        { main: { options: true }, retry: { options: true } }),
       question('Hozirgi natija','“I have lost my key” gapida hozirgi holat qanday?',['Kalitim topildi','Kalitim yo‘q','Kalitimni yasayapman'],1,'Gap yo‘qotishning hozirgi natijasini ifodalaydi.','“She has broken her glasses.” Hozir nima ma’lum?',['Ko‘zoynak singan','Ko‘zoynak yangi','U ko‘zoynak sotyapti'],0,'Singan ko‘zoynak hozirgi natija.'),
-      question('Savol tuzish','To‘g‘ri savolni tanla.',['Have you ever been there?','Has you ever been there?','You have ever be there?'],0,'Have ega oldiga chiqadi.','Qaysi savol to‘g‘ri tuzilgan?',['Have he seen it?','Has he seen it?','He has see it?'],1,'He bilan savolda has birinchi keladi.'),
+      question('Savol tuzish','To‘g‘ri savolni tanla.',['Have you ever been there?','Has you ever been there?','You have ever be there?'],0,'«Have» ega oldiga chiqadi.','Qaysi savol to‘g‘ri tuzilgan?',['Have he seen it?','Has he seen it?','He has see it?'],1,'«He» bilan savolda «has» birinchi keladi.',
+        { main: { options: true }, retry: { options: true } }),
     ] },
 ].map((content, index) => {
   const topic = topics[index];
@@ -98,5 +104,7 @@ export const catalog = [
 
 export function publicLesson(lesson) {
   const { questions, createdBy, ...info } = lesson;
-  return { ...info, questions: questions.map(({ skill, study, prompt, options, retry }, index) => ({ index, skill, prompt, options, retryAvailable: Boolean(retry), ...(study && { study }) })) };
+  return { ...info, questions: questions.map(({ skill, study, prompt, options, retry, englishSpeech }, index) => ({
+    index, skill, prompt, options, retryAvailable: Boolean(retry), ...(study && { study }), ...(englishSpeech && { englishSpeech }),
+  })) };
 }

@@ -107,7 +107,8 @@ app.post('/api/login', authLimit, async (req, res) => {
   const user = await get('users', username);
   const expected = Buffer.from(user?.digest || '00'.repeat(64), 'hex');
   const actual = await scrypt(password, user?.salt || 'invalid-username', 64);
-  if (!user || !timingSafeEqual(expected, actual)) throw fail(401, 'Foydalanuvchi nomi yoki parol xato.');
+  if (!timingSafeEqual(expected, actual) || !user) throw fail(401,
+    'Kira olmadik. Ro‘yxatdan o‘tishda tanlagan foydalanuvchi nomi va parolni tekshirib, qayta urin.');
   await session(req, res, user);
 });
 app.post('/api/logout', async (req, res) => {
@@ -163,8 +164,8 @@ app.get('/api/retry/:id/:index', async (req, res) => {
   const question = lesson.questions[Number(req.params.index)];
   if (!question) throw fail(404, 'Mashq topilmadi.');
   if (!question.retry) return res.json({ available: false, skill: question.skill, study: question.study });
-  const { prompt, options } = question.retry;
-  res.json({ available: true, prompt, options, skill: question.skill });
+  const { prompt, options, englishSpeech } = question.retry;
+  res.json({ available: true, prompt, options, skill: question.skill, subject: lesson.subject, ...(englishSpeech && { englishSpeech }) });
 });
 app.post('/api/retry', async (req, res) => {
   const lesson = await findLesson(req, clean(req.body.id, 90));
