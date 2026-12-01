@@ -1,7 +1,7 @@
 import { MLCEngine } from '@mlc-ai/web-llm';
 import { cleanVoiceAnswer } from '../data/voice-prompt.js';
 
-const guidance = 'Sen QaytaDars AI. Qisqa, maktabga mos o‘zbekcha javob ber. Shaxsiy ma’lumot so‘rama va xavfli yo‘l-yo‘riq berma.';
+const guidance = 'You are QaytaDars AI for school students. Keep replies age-appropriate and safe. Do not ask for private details.';
 
 export async function prepareBrowserVoice(onProgress, signal) {
   const adapter = await navigator.gpu?.requestAdapter();
@@ -30,10 +30,14 @@ export async function prepareBrowserVoice(onProgress, signal) {
     await Promise.race([aborted, loadExpired, engine.reload(model)]);
     async function reply(turns, lesson) {
       const messages = turns.slice(-3).map(turn => ({ ...turn, content: turn.content.slice(0, 260) }));
-      const prefix = lesson ? guidance + ' Dars: ' + lesson.title.slice(0, 80) + '.' : guidance;
-      messages[0].content = prefix + '\n\n' + messages[0].content;
+      const last = messages.at(-1);
+      const question = last.content.trim();
+      const mark = /\b(?:nima|nega|nimaga|qayer\w*|qanday|qancha|necha|kim)\b/i.test(question) ? '?' : '.';
+      last.content = (question[0].toUpperCase() + question.slice(1)).replace(/[.?!]*$/, mark) + ' Qisqa o‘zbekcha javob yoz.';
+      const system = lesson ? guidance + ' Dars: ' + lesson.title.slice(0, 80) + '.' : guidance;
       const result = await Promise.race([aborted, engine.chat.completions.create({
-        messages, extra_body: { enable_thinking: false }, max_tokens: 80,
+        messages: [{ role: 'system', content: system }, ...messages],
+        extra_body: { enable_thinking: false }, max_tokens: 80, temperature: 0.2,
       })]);
       const answer = cleanVoiceAnswer(result.choices?.[0]?.message?.content);
       if (!answer) throw new Error('Empty voice reply');
