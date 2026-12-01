@@ -202,6 +202,10 @@ main { flex: 1; }
 .reading-card h1, .quiz-wrap h1 { font: 635 clamp(2.25rem,5vw,4rem)/1.03 var(--display); letter-spacing: -.055em; overflow-wrap: anywhere; margin-block: .5rem .85rem; }
 .reading-card img { width: 100%; min-height: 230px; aspect-ratio: 1; object-fit: cover; border-radius: 11px; }
 .lesson-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; margin-block: 14px 20px; max-width: 67ch; }
+.test-preparation h3 { margin-top: 16px; }
+.test-preparation ol { padding-inline-start: 1.35em; }
+.test-preparation li + li { margin-top: .5em; }
+.lesson-page > .live-transcript { margin-bottom: 14px; }
 .assignment-note { display: flex; gap: .4rem; align-items: center; margin-bottom: 10px; }
 .quiz-wrap { max-width: 760px; margin: 0 auto; padding: clamp(18px,4.4vw,41px); }
 .quiz-wrap.embedded { margin: 15px 0 0; }
@@ -470,12 +474,13 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 10px; }
 @keyframes live-level { from { transform: scaleY(.53); } to { transform: scaleY(1.18); } }
 .live-console-foot { padding: 17px 22px 22px; }
 .live-status { font-size: clamp(1.07rem, 3vw, 1.3rem); font-weight: 700; text-align: center; }
-.live-controls { display: flex; gap: 8px; align-items: center; }
+.live-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .live-call-stop { color: #502316; background: #ffd7c5; }
 .live-call-stop:hover { background: #ffeadc; }
 .live-skip { background: #e8f0de; }
 .live-notice { display: flex; align-items: baseline; gap: 7px; color: #ffdfbc; line-height: 1.45; margin: -3px 0 10px; }
 .live-mode-note { color: #d8e7d7; font-size: .88rem; margin-bottom: 10px; }
+.live-heard { color: #e8f0de; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 10px; }
 .live-notice svg, .live-guide li svg, .live-privacy svg { flex: none; align-self: center; }
 .live-guide { padding: clamp(20px, 3vw, 32px); border: 1px solid var(--line); background: var(--lavender); border-radius: 17px; }
 .live-guide h2 { font: 650 2.35rem/.98 var(--display); letter-spacing: -.05em; margin: 9px 0; }

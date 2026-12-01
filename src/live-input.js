@@ -5,10 +5,10 @@ export function recordSpeech(stream, analyser, signal, onSpeech) {
     const samples = new Float32Array(analyser.fftSize);
     const chunks = [];
     let frame;
-    let noise = 0.004;
-    let firstSpeech = 0;
+    let noise = 0.0025;
+    let firstSpeech = null;
     let lastSpeech = 0;
-    let loudFrames = 0;
+    let voiceSince = null;
     const started = performance.now();
 
     function settle(error) {
@@ -17,10 +17,17 @@ export function recordSpeech(stream, analyser, signal, onSpeech) {
       recorder.onstop = null;
       if (recorder.state !== 'inactive') recorder.stop();
       if (error) reject(error);
-      else resolve(firstSpeech ? new Blob(chunks, { type: recorder.mimeType }) : null);
+      else resolve(firstSpeech === null ? null : {
+        recording: new Blob(chunks, { type: recorder.mimeType }),
+        leadingSilence: Math.max(0, firstSpeech - started - 320),
+      });
     }
 
     const abort = () => settle(signal.reason);
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      if (recorder.state === 'recording') recorder.stop();
+    };
     recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
     recorder.onerror = event => settle(event.error || new Error('Microphone stopped'));
     recorder.onstop = () => settle();
@@ -31,22 +38,22 @@ export function recordSpeech(stream, analyser, signal, onSpeech) {
       let energy = 0;
       for (const sample of samples) energy += sample * sample;
       const rms = Math.sqrt(energy / samples.length);
-      const talking = rms > Math.max(0.014, noise * 3.2);
+      const talking = firstSpeech === null ? rms > Math.max(0.0032, noise * 2.5)
+        : rms > Math.max(0.0022, noise * 1.55);
       if (talking) {
-        loudFrames += 1;
-        if (!firstSpeech && loudFrames >= 3) {
-          firstSpeech = now;
-          onSpeech();
+        voiceSince ??= now;
+        if (firstSpeech === null && now - voiceSince >= 36) {
+          firstSpeech = voiceSince;
+          onSpeech(stop);
         }
-        if (firstSpeech) lastSpeech = now;
+        if (firstSpeech !== null) lastSpeech = now;
       } else {
-        loudFrames = 0;
-        if (!firstSpeech) noise += (rms - noise) * 0.08;
+        voiceSince = null;
+        if (firstSpeech === null) noise += (rms - noise) * 0.04;
       }
-      const completed = firstSpeech
-        ? (now - lastSpeech >= 1180 || now - firstSpeech >= 18000)
-        : now - started >= 15000;
-      if (completed) recorder.stop();
+      const completed = firstSpeech === null ? now - started >= 15000
+        : now - lastSpeech >= 1700 || now - firstSpeech >= 24000;
+      if (completed) stop();
       else frame = requestAnimationFrame(analyze);
     }
 

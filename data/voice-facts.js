@@ -1,5 +1,13 @@
 const facts = [
   [
+    question => /^(?:salom|assalomu alaykum|va alaykum assalom|sen kimsan|sening isming nima|nimalarni bilasan)[!.?]*$/.test(question),
+    'Salom! Men QaytaDars yordamchisiman. Xohlasang, darsni ovozda tushuntirib beraman. Qaysi mavzuni ko‘rib chiqamiz?',
+  ],
+  [
+    question => /^(?:rahmat|raxmat|katta rahmat|zor rahmat)[!.?]*$/.test(question),
+    'Arzimaydi! Yana savoling bo‘lsa, aytaver.',
+  ],
+  [
     question => /\boy(?:ning)?\b/.test(question) && asksCause.test(question) &&
       /\bfaza|shakl.*ozgar|har xil (?:\w+ ){0,2}korin|turlicha korin/.test(question),
     'Quyosh Oyning bir yarmini yoritadi. Oy Yer atrofida aylanganda shu yoritilgan qismning Yerdan ko‘rinadigan ulushi o‘zgaradi.',

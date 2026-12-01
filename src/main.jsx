@@ -5,7 +5,7 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/newsreader';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, topics as catalog, subjects } from '../data/topics';
-import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
+import { EnglishPronunciation, ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
 import './style.css';
 
 const Context = createContext(null);
@@ -317,6 +317,26 @@ function Auth({ signup, complete }) {
 
 const readingStyles = [['simple','Sodda'],['detail','Batafsil'],['example','Hayotiy misol']];
 
+function englishQuestion({ prompt, options }) {
+  const cloze = prompt.includes('___') && /^[a-z][a-z0-9 .,!?’'_-]*$/i.test(prompt);
+  return [cloze ? '«' + prompt + '»' : prompt, ...options.map(option => '«' + option + '»')].join('\n');
+}
+
+function Preparation({ lesson, questions }) {
+  const spoken = questions.map(({ skill, study }) => skill + '. ' + study).join('\n');
+  return <section aria-label="Testga tayyorgarlik" className="test-preparation">
+    <h2>Testdan oldin bilib ol</h2>
+    <div className="note"><Lightbulb size={21} aria-hidden="true" /><div><strong>Yechilgan misol</strong>
+      <p className="lesson-text">{lesson.example}</p><ListenButton text={lesson.example} label="Misolni tingla" />
+      {lesson.subject === 'Ingliz tili' && <EnglishPronunciation text={lesson.example} />}
+    </div></div>
+    {questions.length > 0 && <><h3>Testda kerak bo‘ladigan qoidalar</h3>
+      <ListenButton text={spoken} label="Qoidalarni tingla" />
+      <ol className="lesson-text">{questions.map(({ index, skill, study }) => <li key={index}><strong>{skill}:</strong> {study}</li>)}</ol>
+    </>}
+  </section>;
+}
+
 function Lesson({ id, assignmentId }) {
   const { user, refresh, revision } = useApp();
   const data = useLoad(id && '/lessons/' + id, null, user?.id || '');
@@ -400,21 +420,22 @@ function Lesson({ id, assignmentId }) {
           <div className="segments reading-tabs" aria-label="Tushuntirish uslubi">{readingStyles.map(([value,label]) => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{label}</button>)}</div>
           <div className="lesson-text">{lesson[mode]}</div>
           <ListenButton text={lesson[mode]} label="Darsni tingla" />
+          {lesson.subject === 'Ingliz tili' && mode !== 'example' && <EnglishPronunciation text={lesson[mode]} />}
           <TutorEntry lesson={lesson} />
-          {studyQuestions.length > 0 && <section aria-label="Testga tayyorgarlik">
-            <h2>Testdan oldin bilib ol</h2>
-            <ListenButton text={studyQuestions.map(({ skill, study }) => skill + '. ' + study).join('\n')} label="Qoidalarni tingla" />
-            <ol className="lesson-text">{studyQuestions.map(({ index, skill, study }) => <li key={index}><strong>{skill}:</strong> {study}</li>)}</ol>
-          </section>}
+          <Preparation lesson={lesson} questions={studyQuestions} />
           <button className="button" onClick={() => changePhase('mashq')}>Mashqni boshlash</button></div>
         {lesson.image && <img src={lesson.image} alt="" />}
       </article>
     </div>}
-    {phase === 'mashq' && (lesson.simulation ? <Simulation next={beginQuiz} /> : <Practice key={id} id={id} question={practiceQuestion} next={beginQuiz} />)}
+    {phase === 'mashq' && <>
+      <details className="live-transcript"><summary>Testdan oldin qoida va misolni takrorla</summary><Preparation lesson={lesson} questions={studyQuestions} /></details>
+      {lesson.simulation ? <Simulation next={beginQuiz} /> : <Practice key={id} id={id} question={practiceQuestion} next={beginQuiz} />}
+    </>}
     {phase === 'test' && <div className="quiz-wrap">
       <div className="quiz-top"><span className="tag">{lesson.subject}</span><span>Savol {index + 1} / {lesson.questions.length}</span></div><progress value={index} max={lesson.questions.length} aria-label="Test jarayoni" />
       <h1>{lesson.questions[index].prompt}</h1>
       <ListenButton text={questionSpeech(lesson.questions[index])} label="Savol va variantlarni tingla" />
+      {lesson.subject === 'Ingliz tili' && <EnglishPronunciation text={englishQuestion(lesson.questions[index])} />}
       <Options options={lesson.questions[index].options} selection={selection} choose={setSelection} />
       <Alert text={error} />
       <button className="button" disabled={selection === null || busy} onClick={submitQuiz}>{busy ? 'Tekshirilmoqda…' : index + 1 === lesson.questions.length ? 'Natijani ko‘rish' : 'Keyingi savol'}</button>

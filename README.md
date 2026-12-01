@@ -35,7 +35,7 @@ Windows x64 da bir marta `npm run voice:setup` buyrug‘ini bajaring. Taxminan 2
 
 Bosh sahifadan **Jonli suhbat**ni ochib, **Gaplashishni boshlash**ni bosing. Gapdan keyin bir lahza jim turing. QaytaDars ovozda javob berib, yana tinglaydi. Dars ichida **Mavzu haqida gaplashish** tugmasi shu darsdan foydalanadi. Mikrofon uchun HTTPS yoki localhost kerak. [Vosk Uzbek 0.22](https://alphacephei.com/vosk/models) (51 MB) birinchi suhbatda brauzerga yuklanadi. Ovoz brauzerda qayta ishlanadi. Suhbat matni mahalliy QaytaDars serverida javob yaratish uchun vaqtincha ishlatiladi.
 
-Vercel’da jonli suhbatning modeli WebGPU orqali brauzerda ishlaydi. Birinchi foydalanishda model fayllari yuklanadi. Suhbat ovozi va matni brauzerda qayta ishlanadi. WebGPU mavjud bo‘lmagan qurilmalar tayyor darslarga oid ovozli rejimdan foydalanadi.
+Vercel’da darsga oid ovozli suhbat katta AI modelisiz boshlanadi. **Erkin AI’ni yoqish** tugmasi WebGPU modelini birinchi marta yuklaydi. Saqlangan fayllar keyingi suhbatlarda qayta ishlatiladi. Brauzer fayllarni o‘chirsa yoki boshqa qurilmadan kirilsa, modelni qayta yuklash kerak bo‘lishi mumkin. Suhbat ovozi va matni brauzerda qayta ishlanadi. Inglizcha misollarni alohida tinglash uchun qurilmada mahalliy inglizcha ovoz kerak.
 
 **SEO:** production build ochiq darslarni o‘z URL va dastlabki HTML matni bilan chiqaradi. Ommaviy domenga chiqarganda build muhitida `QAYTADARS_PUBLIC_URL=https://sizning-domeningiz.uz` ni belgilang; shunda canonical URL va `sitemap.xml` ham hosil bo‘ladi.
 

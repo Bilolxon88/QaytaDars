@@ -25,6 +25,7 @@ export function VoiceProvider({ children }) {
     active.current = null;
     clearTimeout(job.timeout);
     if (job.source) job.source.stop();
+    if (job.synthesis) job.synthesis.cancel();
     worker.current?.postMessage({ id: ++sequence.current });
     setStatus(null);
     job.complete(error);
@@ -43,7 +44,7 @@ export function VoiceProvider({ children }) {
     return audio.current.resume();
   }
 
-  function start(owner, text) {
+  function start(owner, text, language) {
     stop();
     const id = ++sequence.current;
     let complete;
@@ -52,6 +53,27 @@ export function VoiceProvider({ children }) {
     active.current = job;
     setStatus({ owner, state: 'loading' });
     try {
+      if (language === 'en') {
+        const synthesis = window.speechSynthesis;
+        const local = synthesis?.getVoices().filter(item => item.localService && /^en(?:-|_|$)/i.test(item.lang)) ?? [];
+        const english = local.find(item => /^en-US$/i.test(item.lang)) || local[0];
+        if (!english) {
+          finish(id, 'Qurilmada inglizcha ovoz topilmadi. Qurilma sozlamalaridan inglizcha ovoz qo‘shib ko‘r.');
+          return playing;
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = english;
+        utterance.lang = english.lang;
+        utterance.rate = 0.85;
+        utterance.onstart = () => { if (active.current?.id === id) setStatus({ owner, state: 'playing' }); };
+        utterance.onend = () => finish(id);
+        utterance.onerror = () => finish(id, speechError);
+        job.synthesis = synthesis;
+        job.utterance = utterance;
+        job.timeout = setTimeout(() => finish(id, speechError), 45000);
+        synthesis.speak(utterance);
+        return playing;
+      }
       const ready = prepare();
       const context = audio.current;
       ready.catch(() => finish(id, speechError));
@@ -102,13 +124,15 @@ export function VoiceProvider({ children }) {
     clearTimeout(active.current?.timeout);
     worker.current?.terminate();
     audio.current?.close().catch(() => {});
+    const synthesis = active.current?.synthesis;
     active.current = null;
+    synthesis?.cancel();
   }, []);
 
   return <VoiceContext.Provider value={{ status, start, stop, prepare }}>{children}</VoiceContext.Provider>;
 }
 
-export function ListenButton({ text, label = 'Tingla' }) {
+export function ListenButton({ text, label = 'Tingla', language }) {
   const { status, start, stop } = useContext(VoiceContext);
   const id = useId();
   const stopRef = useRef(stop);
@@ -118,12 +142,20 @@ export function ListenButton({ text, label = 'Tingla' }) {
   const mine = status?.owner === id ? status : null;
   const playing = Boolean(mine?.state);
   return <div className="voice-control">
-    <button className="button subtle voice-button" type="button" onClick={() => playing ? stop(id) : start(id, text)}>
+    <button className="button subtle voice-button" type="button" onClick={() => playing ? stop(id) : start(id, text, language)}>
       {playing ? <Square size={15} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
       {playing ? 'Ovozni to‘xtatish' : label}
     </button>
     <span className="voice-status" role="status">{mine?.state === 'loading' ? 'Ovoz tayyorlanmoqda…' : mine?.state === 'playing' ? 'O‘qilmoqda…' : mine?.error}</span>
   </div>;
+}
+
+export function EnglishPronunciation({ text }) {
+  useEffect(() => { window.speechSynthesis?.getVoices(); }, []);
+  const phrases = [...text.matchAll(/«([^»]+)»|“([^”]+)”/gu)].map(match => match[1] || match[2]);
+  const english = [...new Set(phrases.filter(phrase => /^[a-z][a-z0-9 .,!?’'_-]*$/i.test(phrase)))];
+  return <ListenButton text={english.map(phrase => phrase.replace(/_+/g, ' … ').replace(/[.!?]+$/, '') + '.').join(' ')}
+    language="en" label="Inglizcha talaffuzni tingla" />;
 }
 
 export const questionSpeech = ({ prompt, options }) => [prompt, ...(options ?? []).map((option, index) =>

@@ -6,9 +6,9 @@ Noaniq mavzuda clarification orqali aniqlik so‘ra. Xavfli mavzuda clarificatio
 Faqat bitta ixcham JSON obyekt qaytar. Izohli kirish, kod bloki, HTML yoki LaTeX ishlatma; formulalarda ×, ÷ va √ kabi belgilar yetarli.`;
 
 const rule = `${teachingRule}
-Dars: title, subject, summary, simple, detail, example, questions. Har tushuntirish qisqa bo‘lsin. Aynan 5 ta savol, har biri boshqa ko‘nikmani tekshirsin.
+Dars: title, subject, summary, simple, detail, example, questions. simple: asosiy g‘oya va odatiy vaziyat, 2–3 sodda jumla. detail: sabab va yechish tartibi. example: testdagi savoldan farqli, boshidan oxirigacha yechilgan bitta misol. Uni "1. Nima ma’lum", "2. Qoidani qo‘lla", "3. Natija" tartibida uch yangi qatorda yoz. Ingliz tilida o‘rgatiladigan so‘z va gaplarni «...» ichida yoz va tarjimasini ber. Aynan 5 ta savol, har biri boshqa ko‘nikmani tekshirsin.
 Har savol: skill, study, prompt, options, correct, explanation, hints (2 ta qisqa yo‘l-yo‘riq), retry (prompt, options, correct, explanation).
-study testdan oldin ko‘rinadi: zarur qoida yoki faktni va, kerak bo‘lsa, testdagidan boshqa yechilgan misolni yoz. Asosiy va retry savollarini shu o‘rgatilgan bilim bilan yechish mumkin bo‘lsin; yangi atama yoki ma’lumotni study yoki savolning o‘zida ber.
+study testdan oldin ko‘rinadi: qoidani va uni qanday qo‘llashni 1–2 sodda jumlada o‘rgat. Hisoblash yoki grammatikada boshqa misolning asosiy qadamini ko‘rsat. Asosiy va retry savollarini shu bilim bilan yechish mumkin bo‘lsin; yangi atamani study yoki savolning o‘zida tushuntir.
 retry shu ko‘nikmani boshqa sonlar, ma’lumotlar yoki vaziyatda tekshirsin. Savollarda javobni oshkor qilma.
 Har asosiy va retry savolini avval yech. Uchta qisqa, mazmunan farqli variant yoz. correct (0 asosli butun indeks) aynan yagona to‘g‘ri variantni ko‘rsatsin. explanation asosiy qadam yoki odatiy xatoni izohlasin; variant harfi yoki raqamiga ishora qilma.`;
 

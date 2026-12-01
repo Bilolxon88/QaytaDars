@@ -1,17 +1,21 @@
-import { MLCEngine } from '@mlc-ai/web-llm';
+import { hasModelInCache, MLCEngine } from '@mlc-ai/web-llm';
 import { cleanVoiceAnswer } from '../data/voice-prompt.js';
 
-const guidance = 'You are QaytaDars AI for school students. Keep replies age-appropriate and safe. Do not ask for private details.';
+const guidance = 'You are QaytaDars AI for school students. Understand colloquial Uzbek and reply safely in simple Uzbek. If unclear, ask briefly. Do not ask for private details.';
 
-export async function prepareBrowserVoice(onProgress, signal) {
+export async function prepareBrowserVoice(onProgress, signal, allowDownload) {
   const adapter = await navigator.gpu?.requestAdapter();
   signal.throwIfAborted();
   if (!adapter) throw new Error('WebGPU unavailable');
   const model = adapter.features.has('shader-f16')
     ? 'Qwen3.5-2B-q4f16_1-MLC' : 'Qwen3.5-2B-q4f32_1-MLC';
+  const cached = await hasModelInCache(model).catch(() => false);
+  signal.throwIfAborted();
+  if (!cached && !allowDownload()) return null;
+  onProgress(0, cached);
   let closed = false;
   const engine = new MLCEngine({
-    initProgressCallback: ({ progress }) => { if (!closed) onProgress(Math.round(progress * 100)); },
+    initProgressCallback: ({ progress }) => { if (!closed) onProgress(Math.round(progress * 100), cached); },
   });
   const close = () => {
     if (closed) return;

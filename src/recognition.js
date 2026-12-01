@@ -46,7 +46,23 @@ function recognize(recognizer, send, signal) {
   });
 }
 
-export async function transcribe(recording, signal) {
+function normalizeVolume(samples, rate) {
+  const windowSize = Math.floor(rate / 50);
+  const levels = [];
+  for (let offset = 0; offset + windowSize <= samples.length; offset += windowSize) {
+    let energy = 0;
+    for (let index = offset; index < offset + windowSize; index++) energy += samples[index] ** 2;
+    const level = Math.sqrt(energy / windowSize);
+    if (level > 0.002) levels.push(level);
+  }
+  if (!levels.length) return;
+  levels.sort((left, right) => left - right);
+  const gain = Math.max(1, Math.min(8, 0.075 / levels[Math.floor(levels.length * 0.85)]));
+  if (gain <= 1.1) return;
+  for (let index = 0; index < samples.length; index++) samples[index] = Math.max(-0.98, Math.min(0.98, samples[index] * gain));
+}
+
+export async function transcribe(recording, signal, leadingSilence = 0) {
   const OfflineAudio = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const rate = 16000;
   const decoder = new OfflineAudio(1, 1, rate);
@@ -56,9 +72,17 @@ export async function transcribe(recording, signal) {
   signal.throwIfAborted();
   const recognizer = new client.KaldiRecognizer(audio.sampleRate);
   try {
-    const part = await recognize(recognizer, () => recognizer.acceptWaveform(audio), signal);
-    const last = await recognize(recognizer, () => recognizer.retrieveFinalResult(), signal);
-    return [part, last].filter(Boolean).join(' ').trim();
+    const samples = audio.getChannelData(0).subarray(Math.floor(leadingSilence * audio.sampleRate / 1000));
+    normalizeVolume(samples, audio.sampleRate);
+    const parts = [];
+    for (let offset = 0; offset < samples.length; offset += audio.sampleRate) {
+      const chunk = samples.subarray(offset, offset + audio.sampleRate);
+      const text = await recognize(recognizer, () => recognizer.acceptWaveformFloat(chunk, audio.sampleRate), signal);
+      if (text) parts.push(text);
+    }
+    const final = await recognize(recognizer, () => recognizer.retrieveFinalResult(), signal);
+    if (final) parts.push(final);
+    return parts.join(' ').trim();
   } finally {
     recognizer.remove();
   }

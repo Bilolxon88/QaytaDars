@@ -78,9 +78,9 @@ export const catalog = [
       question('Savdo mahsulotlari','Nega yo‘l nomida ipak bor?',['Ipak muhim savdo tovari bo‘lgan','Unda faqat ipak tashilgan','Yo‘l ipakdan yasalgan'],0,'Ipak muhim tovar bo‘lgan, turli boshqa tovarlar ham savdo qilingan.','Yo‘l bo‘ylab qaysi mahsulotlar tashilishi mumkin edi?',['Faqat ipak','Ipak, ziravor va boshqa tovarlar','Faqat tosh'],1,'Savdo tarmog‘i turli mahsulotlarni bog‘lagan.'),
     ] },
   {
-    simple:'Present Perfect o‘tmishda bo‘lgan va hozirga aloqasi bor ishni aytishda ishlatiladi. Tuzilishi: have yoki has + fe’lning uchinchi shakli.',
-    detail:'I, you, we, they bilan have ishlatiladi. He, she, it bilan has ishlatiladi. Aniq tugagan vaqt, masalan yesterday, aytilganda odatda Past Simple ishlatiladi.',
-    example:'“I have lost my key.” Kalitimni yo‘qotdim va hozir ham unda muammo bor. “I lost my key yesterday.” Bu yerda qachon bo‘lganini aytyapman.',
+    simple:'Kalitingni yo‘qotgansan va u hozir ham yo‘q. Inglizchada hozirgi natijani aytish uchun «I have lost my key» deysan. Bu Present Perfect zamoni.',
+    detail:'1. Egani top: «I», «you», «we», «they» bilan «have»; «he», «she», «it» bilan «has».\n2. Fe’lning uchinchi shaklini qo‘sh. Masalan, «lose» fe’lining uchinchi shakli «lost».\n3. «Yesterday» kabi tugagan vaqt aytilsa, odatda Past Simple ishlat: «I lost my key yesterday».',
+    example:'1. Vaziyat: Maya derazani ochgan, deraza hozir ochiq.\n2. Maya — «she», shuning uchun «has» tanlaymiz. «Open» fe’lining uchinchi shakli — «opened».\n3. Natija: «Maya has opened the window». Ya’ni Maya derazani ochgan va natija hozir ko‘rinib turibdi.',
     questions:[
       question('Have va has','She ___ finished her homework.',['have','has','is'],1,'She bilan has ishlatiladi.','He ___ visited London.',['has','have','does'],0,'He bilan has ishlatiladi.'),
       question('Fe’l shakli','I have ___ the book.',['read','reading','reads'],0,'Present Perfect’da fe’lning uchinchi shakli ishlatiladi.','We have ___ home.',['went','gone','going'],1,'Go fe’lining uchinchi shakli gone.'),
