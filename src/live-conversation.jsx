@@ -101,7 +101,7 @@ export default function LiveConversation({ lesson }) {
     setState('permission');
     let history = [];
     let activeMode = mode;
-    let browserReply;
+    let browserModel;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       current.audio = new Audio();
@@ -112,7 +112,7 @@ export default function LiveConversation({ lesson }) {
         setProgress(0);
         try {
           const { prepareBrowserVoice } = await import('./browser-voice.js');
-          browserReply = await prepareBrowserVoice(setProgress, signal);
+          browserModel = await prepareBrowserVoice(setProgress, signal);
         } catch {
           signal.throwIfAborted();
           activeMode = 'study';
@@ -154,11 +154,27 @@ export default function LiveConversation({ lesson }) {
           if (!question) { setNotice('Gapingni aniq eshitmadim. Yana aytib ko‘r.'); continue; }
           setState('thinking');
           const next = [...history.slice(-8), { role: 'user', content: question }];
-          const answer = activeMode === 'server' ? (await fetchLocal('turn', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-            body: JSON.stringify({ turns: next, lessonId: lesson?.id }),
-          })).answer : browserReply ? knownVoiceFact(question) || await browserReply(next, lesson)
-            : studyReply(question, lesson, history.at(-1)?.content);
+          let answer;
+          if (activeMode === 'server') {
+            ({ answer } = await fetchLocal('turn', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+              body: JSON.stringify({ turns: next, lessonId: lesson?.id }),
+            }));
+          } else {
+            answer = knownVoiceFact(question);
+            if (!answer && browserModel) {
+              try {
+                answer = await browserModel.reply(next, lesson);
+              } catch {
+                signal.throwIfAborted();
+                browserModel.close();
+                browserModel = undefined;
+                setMode('study');
+                setNotice('Brauzer modeli javob bera olmadi. Darsga oid ovozli rejim ishga tushdi.');
+              }
+            }
+            answer ||= studyReply(question, lesson, history.at(-1)?.content);
+          }
           signal.throwIfAborted();
           history = [...next, { role: 'assistant', content: answer }];
           setTurns(history);
