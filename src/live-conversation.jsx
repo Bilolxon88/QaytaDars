@@ -5,6 +5,7 @@ import { recordSpeech } from './live-input.js';
 import { useVoice } from './voice.jsx';
 import { tutorAnswer } from '../data/tutor.js';
 import { knownVoiceFact } from '../data/voice-facts.js';
+import { rememberSpokenName, removeNamePrompt } from '../data/voice-identity.js';
 
 const states = {
   idle: 'Suhbatga tayyor',
@@ -100,6 +101,7 @@ export default function LiveConversation({ lesson }) {
     setTurns([]);
     setState('permission');
     let history = [];
+    let firstName = '';
     let activeMode = mode;
     let browserModel;
     try {
@@ -153,18 +155,23 @@ export default function LiveConversation({ lesson }) {
           const question = (await transcribe(clip, signal)).slice(0, 700);
           if (!question) { setNotice('Gapingni aniq eshitmadim. Yana aytib ko‘r.'); continue; }
           setState('thinking');
+          const identity = rememberSpokenName(question, firstName);
+          firstName = identity.firstName;
+          if (identity.reset) history = [];
           const next = [...history.slice(-8), { role: 'user', content: question }];
-          let answer;
-          if (activeMode === 'server') {
+          const modelQuestion = identity.question || question;
+          const modelTurns = identity.question ? [...next.slice(0, -1), { role: 'user', content: modelQuestion }] : next;
+          let answer = identity.answer;
+          if (!answer && activeMode === 'server') {
             ({ answer } = await fetchLocal('turn', {
               method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-              body: JSON.stringify({ turns: next, lessonId: lesson?.id }),
+              body: JSON.stringify({ turns: modelTurns, lessonId: lesson?.id }),
             }));
-          } else {
-            answer = knownVoiceFact(question);
+          } else if (!answer) {
+            answer = knownVoiceFact(modelQuestion);
             if (!answer && browserModel) {
               try {
-                answer = await browserModel.reply(next, lesson);
+                answer = await browserModel.reply(modelTurns, lesson);
               } catch {
                 signal.throwIfAborted();
                 browserModel.close();
@@ -173,9 +180,13 @@ export default function LiveConversation({ lesson }) {
                 setNotice('Brauzer modeli javob bera olmadi. Darsga oid ovozli rejim ishga tushdi.');
               }
             }
-            answer ||= studyReply(question, lesson, history.at(-1)?.content);
+            answer ||= studyReply(modelQuestion, lesson, history.at(-1)?.content);
           }
           signal.throwIfAborted();
+          if (!identity.answer) {
+            answer = removeNamePrompt(answer, firstName);
+            if (identity.greeting) answer = identity.greeting + ' ' + answer;
+          }
           history = [...next, { role: 'assistant', content: answer }];
           setTurns(history);
           setState('speaking');
