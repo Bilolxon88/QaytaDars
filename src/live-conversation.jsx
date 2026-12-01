@@ -231,6 +231,7 @@ export default function LiveConversation({ lesson }) {
       if (signal.aborted) return;
       end();
       setNotice(error.name === 'NotAllowedError' ? 'Mikrofondan foydalanish uchun brauzerda ruxsat ber.'
+        : error.name === 'RecognitionLoadError' ? 'O‘zbekcha ovoz modeli yuklanmadi. Internetni tekshirib, yana boshlashga urin.'
         : 'Mikrofon yoki ovoz modeli ishga tushmadi. Suhbatni yana boshlash mumkin.');
     }
   }
@@ -243,6 +244,7 @@ export default function LiveConversation({ lesson }) {
     <div className="live-console-foot">
       {notice && <p className="live-notice" role="alert"><CircleAlert size={16} /> {notice}</p>}
       {running && heard && <p className="live-heard"><strong>Eshitganim:</strong> {heard}</p>}
+      {state === 'warming' && <p className="live-mode-note">Birinchi safar o‘zbekcha ovozni tanish uchun 51 MB fayl yuklanadi.</p>}
       {!running && mode === 'browser' && <p className="live-mode-note">Dars rejimi katta modelni yuklamasdan boshlanadi. Erkin suhbat modelini xohlasang yoqasan.</p>}
       {!running && mode === 'study' && <p className="live-mode-note">Bu qurilmada erkin suhbat uchun WebGPU kerak. Tayyor darslarga oid javoblarni hozir ham tinglash mumkin.</p>}
       {modelStatus === 'restoring' && <p className="live-mode-note" role="status">Saqlangan AI modeli ishga tushmoqda…</p>}

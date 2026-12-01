@@ -10,8 +10,12 @@ function loadModel() {
       modelUrl: '/voice/vosk-uz-0.22.tar.gz', workerUrl: new URL(workerUrl, location.origin).href,
       wasmUrl: new URL(wasmUrl, location.origin).href, logLevel: -2,
     });
-    const fail = () => { clearTimeout(timer); client.terminate(); reject(new Error('Speech model unavailable')); };
-    const timer = setTimeout(fail, 45000);
+    const fail = () => {
+      clearTimeout(timer);
+      client.terminate();
+      reject(new DOMException('Speech model unavailable', 'RecognitionLoadError'));
+    };
+    const timer = setTimeout(fail, 120000);
     client.on('error', fail);
     client.on('load', ({ result }) => {
       if (!result) { fail(); return; }
