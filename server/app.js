@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { catalog, publicLesson } from '../data/catalog.js';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, subjects } from '../data/topics.js';
+import { inferLanguageSubject } from '../data/speech.js';
 import { get, list, save, insert, remove, consume, refund } from './store.js';
 import { generateLesson, provider } from './ai.js';
 import { liveConversation } from './live-conversation.js';
@@ -150,7 +151,7 @@ app.post('/api/attempt', async (req, res) => {
     await save('progress', { id, userId: req.user.id, lessonId: lesson.id, title: lesson.title, subject: lesson.subject, image: lesson.image || null, state: 'complete', score, total: results.length });
     await Promise.all(results.filter(result => !result.correct).map(result => {
       const reviewId = id + ':' + result.index;
-      return save('reviews', { id: reviewId, userId: req.user.id, lessonId: lesson.id, title: lesson.title, ...result, mastered: false });
+      return save('reviews', { id: reviewId, userId: req.user.id, lessonId: lesson.id, title: lesson.title, subject: lesson.subject, ...result, mastered: false });
     }));
     await remove('drafts', [req.user.id, lesson.id, assignmentId].join(':'));
     if (assignment) await save('submissions', { id: assignment.id + ':' + req.user.id, assignmentId: assignment.id, classId: assignment.classId, userId: req.user.id,
@@ -163,7 +164,7 @@ app.get('/api/retry/:id/:index', async (req, res) => {
   const lesson = await findLesson(req, req.params.id);
   const question = lesson.questions[Number(req.params.index)];
   if (!question) throw fail(404, 'Mashq topilmadi.');
-  if (!question.retry) return res.json({ available: false, skill: question.skill, study: question.study });
+  if (!question.retry) return res.json({ available: false, skill: question.skill, study: question.study, subject: lesson.subject });
   const { prompt, options, englishSpeech } = question.retry;
   res.json({ available: true, prompt, options, skill: question.skill, subject: lesson.subject, ...(englishSpeech && { englishSpeech }) });
 });
@@ -237,13 +238,13 @@ app.get('/api/reviews', async (req, res) => res.json(await list('reviews', { use
 app.post('/api/lessons', async (req, res) => {
   const topic = clean(req.body.topic, 450);
   const grade = gradeOf(req.body.grade);
-  const subject = subjects.includes(req.body.subject) ? req.body.subject : '';
+  const subject = subjects.includes(req.body.subject) ? req.body.subject : inferLanguageSubject(topic);
   const image = req.body.image;
   if (image && (typeof image !== 'string' || image.length > 2800000 ||
       !/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(image)))
     throw fail(400, 'JPG, PNG yoki WebP formatidagi 2 MB gacha rasm yuklang.');
   if (topic.length < 3 && !image) throw fail(400, 'Mavzu yoki surat qo‘shing.');
-  const requestId = hash(JSON.stringify(['study-v1', req.user.id, topic, grade, subject, image || '']));
+  const requestId = hash(JSON.stringify(['study-uz-v2', req.user.id, topic, grade, subject, image || '']));
   const existing = await get('generated', requestId);
   if (existing) return res.json(publicLesson(existing));
   const sampleTopic = !image && matchReadyTopic(topic, grade, subject);

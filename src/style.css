@@ -94,7 +94,8 @@ main { flex: 1; }
 .prompt-box textarea { width: 100%; display: block; resize: vertical; min-height: 72px; border: 0; padding: 11px; border-radius: 8px; background: transparent; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .prompt-controls, .prompt-controls > div, .quick-topics, .file-name { display: flex; align-items: center; gap: .45rem; }
-.prompt-controls { justify-content: space-between; margin-top: .25rem; }
+.prompt-controls { justify-content: space-between; flex-wrap: wrap; margin-top: .25rem; }
+.prompt-controls > div { flex-wrap: wrap; }
 .prompt-controls .button { padding-inline: .77rem; }
 .file-name { background: var(--accent-soft); color: var(--accent-ink); border-radius: 6px; width: fit-content; max-width: 100%; font-size: .84rem; overflow-wrap: anywhere; padding: 0 .35rem 0 .6rem; }
 .quick-topics { margin-top: 11px; flex-wrap: wrap; }

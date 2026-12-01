@@ -6,7 +6,7 @@ import '@fontsource-variable/newsreader';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, topics as catalog, subjects } from '../data/topics';
 import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
-import { englishSubject, lessonSpeech, questionSpeechParts } from '../data/speech.js';
+import { englishSubject, russianSubject, lessonSpeech, questionSpeechParts, speechSubject } from '../data/speech.js';
 import './style.css';
 
 const Context = createContext(null);
@@ -185,6 +185,7 @@ function Home() {
   const { user, health, revision, pending, setPending } = useApp();
   const [topic, setTopic] = useState(pending?.topic || '');
   const [grade, setGrade] = useState(pending?.grade || user?.grade || 9);
+  const [subject, setSubject] = useState(pending?.subject || '');
   const [image, setImage] = useState(pending?.image || '');
   const [fileName, setFileName] = useState(pending?.fileName || '');
   const [busy, setBusy] = useState(false);
@@ -217,12 +218,12 @@ function Home() {
     event.preventDefault();
     setError('');
     if (topic.trim().length < 3 && !image) { setError('Mavzuni yozing yoki darslik rasmini qo‘shing.'); return; }
-    const sample = !image && matchReadyTopic(topic, grade);
+    const sample = !image && matchReadyTopic(topic, grade, subject);
     if (sample) { setPending(null); navigate('/dars/' + sample.id); return; }
-    if (!user) { setPending({ topic, grade, image, fileName }); navigate('/kirish'); return; }
+    if (!user) { setPending({ topic, grade, subject, image, fileName }); navigate('/kirish'); return; }
     setBusy(true);
     try {
-      const lesson = await api('/lessons', { topic, grade, image: image || undefined });
+      const lesson = await api('/lessons', { topic, grade, subject: subject || undefined, image: image || undefined });
       setPending(null);
       navigate('/dars/' + lesson.id);
     } catch (error) { setError(error.message); }
@@ -241,6 +242,9 @@ function Home() {
             <textarea id="topic" ref={topicBox} value={topic} onChange={event => setTopic(event.target.value)} placeholder="Masalan, nega oy shakli o‘zgaradi?" maxLength={450} rows={3} />
             {fileName && <div className="file-name"><Paperclip size={15} />{fileName}<button type="button" className="icon-button" aria-label="Rasmni olib tashlash" onClick={() => { setImage(''); setFileName(''); file.current.value = ''; }}><X size={15} /></button></div>}
             <div className="prompt-controls"><div><GradeSelect aria-label="Sinf" value={grade} onChange={event => setGrade(Number(event.target.value))} />
+              <Select aria-label="Dars fani" value={subject} onChange={event => setSubject(event.target.value)}>
+                <option value="">Fan: avtomatik</option><option value={englishSubject}>{englishSubject}</option><option value={russianSubject}>{russianSubject}</option>
+              </Select>
               <button type="button" title="Rasm qo‘shish" aria-label="Rasm qo‘shish" className="button subtle attach" onClick={() => file.current.click()}><Paperclip size={17} /><span>Rasm</span></button>
               <input className="sr-only" type="file" ref={file} accept="image/jpeg,image/png,image/webp" onChange={addImage} tabIndex={-1} aria-label="Rasm yuklash" /></div>
               <button className="button" disabled={busy} type="submit">{busy ? 'Dars tayyorlanmoqda…' : 'Darsni boshlash'}</button></div>
@@ -248,7 +252,7 @@ function Home() {
           <Alert text={error} />
           {error && <a className="simple-link" href="#/mavzular">Tayyor darsni ochish</a>}
           {health && !health.ai && <p className="mode-label"><span /> Namoyish rejimi <b>·</b> <a href="#/mavzular">Tayyor darslarni ochish</a></p>}
-          <div className="quick-topics" aria-label="Mavzu misollari">{['Foiz va chegirma', 'Yorug‘likning sinishi'].map(item => <button key={item} onClick={() => {setTopic(item); topicBox.current.focus();}}>{item}</button>)}</div>
+          <div className="quick-topics" aria-label="Mavzu misollari">{['Foiz va chegirma', 'Yorug‘likning sinishi'].map(item => <button key={item} onClick={() => {setTopic(item); setSubject(''); topicBox.current.focus();}}>{item}</button>)}</div>
         </div>
         <div className="home-voice">
           <div className="home-voice-top"><span><AudioLines size={20} /> QaytaDars AI</span><Mic size={21} aria-hidden="true" /></div>
@@ -325,16 +329,17 @@ const readingStyles = [['simple','Sodda'],['detail','Batafsil'],['example','Hayo
 
 function LessonAudio({ text, label, lesson }) {
   return <ListenButton text={text} label={label} clips={lesson.id === 'present'}
-    parts={lesson.subject === englishSubject ? lessonSpeech(text, lesson.subject) : undefined} />;
+    parts={lessonSpeech(text, lesson.subject)} />;
 }
 
 function QuestionAudio({ question, lesson }) {
   return <ListenButton text={questionSpeech(question)} label="Savol va variantlarni tingla" clips={lesson.id === 'present'}
-    parts={lesson.subject === englishSubject ? questionSpeechParts(question, lesson.subject, question.englishSpeech) : undefined} />;
+    parts={questionSpeechParts(question, lesson.subject, question.englishSpeech)} />;
 }
 
 function Preparation({ lesson, questions }) {
-  const spoken = questions.map(({ skill, study }) => lesson.subject === englishSubject ? study : skill + '. ' + study).join('\n');
+  const language = speechSubject(lesson.subject);
+  const spoken = questions.map(({ skill, study }) => [englishSubject, russianSubject].includes(language) ? study : skill + '. ' + study).join('\n');
   return <section aria-label="Testga tayyorgarlik" className="test-preparation">
     <h2>Testdan oldin bilib ol</h2>
     <div className="note"><Lightbulb size={21} aria-hidden="true" /><div><strong>Yechilgan misol</strong>
@@ -460,7 +465,7 @@ function Lesson({ id, assignmentId }) {
     </div>}
     {phase === 'qayta' && review && <div className="quiz-wrap">
       <button className="back text-button" onClick={() => changePhase('natija')}><ChevronLeft size={17}/> Natijaga qaytish</button>
-      <h1>{review.skill}</h1><MistakeFeedback key={review.index} review={review} />
+      <h1>{review.skill}</h1><MistakeFeedback key={review.index} review={review} lesson={lesson} />
       <Retry key={review.index} id={id} index={review.index} assignmentId={assignmentId} onSuccess={refresh} />
       {nextMistake && <button className="button subtle spaced" onClick={() => openReview(nextMistake)}>Keyingi xatoni ko‘rish</button>}
     </div>}
@@ -486,10 +491,10 @@ function DiscountLab() {
   </figure>;
 }
 
-function MistakeFeedback({ review }) {
+function MistakeFeedback({ review, lesson = { id: review.lessonId, subject: review.subject } }) {
   const explanation = review.diagnosis?.detail || review.explanation;
   return <>
-    <div className="note"><Lightbulb size={22} /><div><strong>{review.diagnosis?.title || 'Tanlagan javobing · ' + review.choice}</strong><p>{explanation}</p><ListenButton text={explanation} label="Izohni tingla" /></div></div>
+    <div className="note"><Lightbulb size={22} /><div><strong>{review.diagnosis?.title || 'Tanlagan javobing · ' + review.choice}</strong><p>{explanation}</p><LessonAudio text={explanation} label="Izohni tingla" lesson={lesson} /></div></div>
     {review.diagnosis && <DiscountLab />}
   </>;
 }
@@ -587,11 +592,11 @@ function Retry({ id, index, assignmentId, onSuccess, onSkip }) {
   }
   if (loading) return <Loading />;
   if (!data) return <Alert text={error} />;
+  const lesson = { id, subject: data.subject };
   if (data.available === false) return <div className="retry">
-    <div className="note"><Lightbulb size={21} /><div><strong>Qoidani takrorla</strong><p>Bu ko‘nikma uchun yangi savol tayyor bo‘lmadi.</p>{data.study && <><p>{data.study}</p><ListenButton text={data.study} label="Qoidani tingla" /></>}</div></div>
+    <div className="note"><Lightbulb size={21} /><div><strong>Qoidani takrorla</strong><p>Bu ko‘nikma uchun yangi savol tayyor bo‘lmadi.</p>{data.study && <><p>{data.study}</p><LessonAudio text={data.study} label="Qoidani tingla" lesson={lesson} /></>}</div></div>
     {onSkip && <button className="button subtle spaced" onClick={onSkip}>Davom etish</button>}
   </div>;
-  const lesson = { id, subject: data.subject };
   return <div className="retry"><h2>{data.prompt}</h2><QuestionAudio question={data} lesson={lesson} /><Options options={data.options} selection={selected} choose={value => { setSelected(value); setResult(null); }} disabled={Boolean(result?.correct)} />
     {result && <div className={result.correct ? 'note success' : 'note'}>{result.correct ? <Check size={21} /> : <Lightbulb size={21} />}<div><strong>{result.correct ? 'To‘g‘ri!' : 'Yana urinib ko‘r'}</strong><p>{result.explanation}</p><LessonAudio text={result.explanation} label="Izohni tingla" lesson={lesson} /></div></div>}
     <Alert text={message} />{!result?.correct && <button className="button" onClick={answer} disabled={selected === null || busy || Boolean(result)}>Javobni tekshirish</button>}</div>;

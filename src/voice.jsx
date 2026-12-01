@@ -6,6 +6,7 @@ import { englishClipPath } from '../data/speech.js';
 const VoiceContext = createContext(null);
 export const useVoice = () => useContext(VoiceContext);
 const speechError = 'Ovoz ijro etilmadi. Qayta urinib ko‘ring yoki matnni o‘qing.';
+const speechLanguages = { en: { locale: 'en-US', label: 'inglizcha' }, ru: { locale: 'ru-RU', label: 'ruscha' } };
 const normalize = text => text.replace(/(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, '')
   .replace(/×/g, ' ko‘paytiruv ')
   .replace(/÷/g, ' bo‘luv ')
@@ -67,25 +68,45 @@ export function VoiceProvider({ children }) {
     setStatus({ owner: job.owner, state: 'playing' });
   }
 
-  function playEnglish(job, text) {
+  function playForeign(job, text, language) {
     const synthesis = window.speechSynthesis;
-    const voices = synthesis?.getVoices() ?? [];
-    const local = voices.filter(item => item.localService && /^en(?:-|_|$)/i.test(item.lang));
-    const english = local.find(item => /^en-US$/i.test(item.lang)) || local[0];
-    if (!english) {
-      finish(job.id, 'Yangi darslardagi inglizcha gaplar uchun qurilmada inglizcha ovoz kerak.');
-      return;
+    const { locale, label } = speechLanguages[language];
+    const missing = 'Qurilmada ' + label + ' ovoz topilmadi. Uni qurilma sozlamalaridan qo‘shish mumkin.';
+    function speak(wait) {
+      if (active.current !== job) return;
+      const voices = synthesis?.getVoices() ?? [];
+      const matching = voices.filter(item => item.localService && item.lang.toLowerCase().split(/[-_]/)[0] === language);
+      const voice = matching.find(item => item.lang.toLowerCase() === locale.toLowerCase()) || matching[0];
+      if (!voice) {
+        if (wait && synthesis?.addEventListener && voices.length === 0) {
+          const resume = () => {
+            clearTimeout(timer);
+            synthesis.removeEventListener('voiceschanged', resume);
+            try { speak(false); } catch { finish(job.id, speechError); }
+          };
+          const timer = setTimeout(resume, 1200);
+          job.controller.signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            synthesis.removeEventListener('voiceschanged', resume);
+          }, { once: true });
+          synthesis.addEventListener('voiceschanged', resume, { once: true });
+          return;
+        }
+        finish(job.id, missing);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = 0.9;
+      utterance.onstart = () => { if (active.current === job) setStatus({ owner: job.owner, state: 'playing' }); };
+      utterance.onend = () => finish(job.id);
+      utterance.onerror = () => finish(job.id, speechError);
+      job.synthesis = synthesis;
+      job.utterance = utterance;
+      synthesis.speak(utterance);
     }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = english;
-    utterance.lang = english.lang;
-    utterance.rate = 0.9;
-    utterance.onstart = () => { if (active.current === job) setStatus({ owner: job.owner, state: 'playing' }); };
-    utterance.onend = () => finish(job.id);
-    utterance.onerror = () => finish(job.id, speechError);
-    job.synthesis = synthesis;
-    job.utterance = utterance;
-    synthesis.speak(utterance);
+    speak(true);
   }
 
   function startPart(owner, text, language, clips) {
@@ -97,8 +118,8 @@ export function VoiceProvider({ children }) {
     setStatus({ owner, state: 'loading' });
     job.timeout = setTimeout(() => finish(id, speechError), 45000);
     try {
-      if (language === 'en') {
-        if (clips) {
+      if (speechLanguages[language]) {
+        if (language === 'en' && clips) {
           const ready = prepare();
           const context = audio.current;
           void (async () => {
@@ -108,10 +129,10 @@ export function VoiceProvider({ children }) {
             playBuffer(job, context, buffer);
           })().catch(() => {
             if (active.current !== job) return;
-            try { playEnglish(job, text); } catch { finish(id, speechError); }
+            try { playForeign(job, text, language); } catch { finish(id, speechError); }
           });
         } else {
-          playEnglish(job, text);
+          playForeign(job, text, language);
         }
         return playing;
       }

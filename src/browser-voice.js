@@ -1,7 +1,7 @@
 import { hasModelInCache, MLCEngine } from '@mlc-ai/web-llm';
 import { cleanVoiceAnswer } from '../data/voice-prompt.js';
 
-const guidance = 'You are QaytaDars AI for school students. Understand colloquial Uzbek and reply safely in simple Uzbek. If unclear, ask briefly. Do not ask for private details.';
+const guidance = 'You are QaytaDars AI for school students. Explain safely in simple Uzbek even if the question is in another language. Put English and Russian example phrases in «...» and explain them in Uzbek. If unclear, ask briefly. Do not ask for private details.';
 
 export async function prepareBrowserVoice(onProgress, signal, allowDownload) {
   const adapter = await navigator.gpu?.requestAdapter();

@@ -37,7 +37,7 @@ Bosh sahifadan **Jonli suhbat**ni ochib, **Gaplashishni boshlash**ni bosing. Gap
 
 Vercel’da darsga oid ovozli suhbat katta AI modelisiz boshlanadi. **Erkin AI’ni yoqish** tugmasi WebGPU modelini birinchi marta yuklaydi. Saqlangan fayllar keyingi suhbatlarda qayta ishlatiladi. Brauzer fayllarni o‘chirsa yoki boshqa qurilmadan kirilsa, modelni qayta yuklash kerak bo‘lishi mumkin. Suhbat ovozi va matni brauzerda qayta ishlanadi.
 
-Present Perfect darsida inglizcha parchalar tayyor [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) audiosida, qolgan matn o‘zbekcha o‘qiladi. Yangi darslardagi qo‘shtirnoq ichidagi inglizcha parchalar qurilmadagi mahalliy inglizcha ovozdan foydalanadi. Tayyor ovoz fayllarini qayta yaratish uchun `npm install --prefix .runtime/english-tools --save-exact kokoro-js@1.2.1` va `node scripts/render-english-voice.js` buyruqlarini bajaring.
+Yangi ingliz va rus tili darslarida izoh o‘zbekcha, asl tildagi iboralar «...» ichida beriladi. Ovoz uchun brauzer mos mahalliy inglizcha yoki ruscha ovozni tanlaydi; ovoz bo‘lmasa, boshqa tilda o‘qish o‘rniga xabar ko‘rsatadi. Present Perfect darsida inglizcha parchalar uchun tayyor [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) audiosi bor. Tayyor ovoz fayllarini qayta yaratish uchun `npm install --prefix .runtime/english-tools --save-exact kokoro-js@1.2.1` va `node scripts/render-english-voice.js` buyruqlarini bajaring.
 
 **SEO:** production build ochiq darslarni o‘z URL va dastlabki HTML matni bilan chiqaradi. Ommaviy domenga chiqarganda build muhitida `QAYTADARS_PUBLIC_URL=https://sizning-domeningiz.uz` ni belgilang; shunda canonical URL va `sitemap.xml` ham hosil bo‘ladi.
 

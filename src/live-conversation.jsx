@@ -4,6 +4,7 @@ import { prepareRecognition, transcribe } from './recognition.js';
 import { recordSpeech } from './live-input.js';
 import { useVoice } from './voice.jsx';
 import { tutorAnswer } from '../data/tutor.js';
+import { lessonSpeech } from '../data/speech.js';
 import { knownVoiceFact } from '../data/voice-facts.js';
 import { rememberSpokenName, removeNamePrompt } from '../data/voice-identity.js';
 
@@ -220,7 +221,7 @@ export default function LiveConversation({ lesson }) {
           history = [...next, { role: 'assistant', content: answer }];
           setTurns(history);
           setState('speaking');
-          const error = await voice.start(owner, answer);
+          const error = await voice.start(owner, answer, lessonSpeech(answer, lesson?.subject), lesson?.id === 'present');
           if (!signal.aborted && error) setNotice('Ovoz chiqmay qoldi. Javobni «Suhbat matni» orqali ko‘rish mumkin.');
         } catch (error) {
           if (signal.aborted) break;

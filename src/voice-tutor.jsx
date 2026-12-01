@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, Mic, Square } from 'lucide-react';
 import { tutorAnswer, tutorPrompts } from '../data/tutor.js';
+import { lessonSpeech } from '../data/speech.js';
 import { discountValues, explainDiscount, money, readDiscount, studioExample } from '../data/spoken-math.js';
 import { ListenButton, useVoice } from './voice.jsx';
 
@@ -110,7 +111,7 @@ export default function VoiceTutor({ lesson, scenario, onScenario }) {
     const payment = parsed ? discountValues(parsed).payment : null;
     setTurns(history => [...history.slice(-2), { question: asked, answer, payment }]);
     setQuestion('');
-    start(owner, answer);
+    start(owner, answer, lessonSpeech(answer, lesson.subject), lesson.id === 'present');
   }
 
   return <section className="tutor-panel" aria-label="Ovozli suhbat">
@@ -119,7 +120,7 @@ export default function VoiceTutor({ lesson, scenario, onScenario }) {
       <button className="button subtle" key={sample} type="button" disabled={!!mode} onClick={() => send(sample)}>{sample}</button>)}</div>}
     {!onScenario && turns.length > 0 && <div className="tutor-turns" aria-live="polite">{turns.map((turn, index) =>
       <article className="tutor-turn" key={index}><strong>{turn.question}</strong><p>{turn.answer}</p>
-        {index === turns.length - 1 && !activeSpeech && <ListenButton text={turn.answer} label="Javobni qayta tingla" />}
+        {index === turns.length - 1 && !activeSpeech && <ListenButton text={turn.answer} label="Javobni qayta tingla" parts={lessonSpeech(turn.answer, lesson.subject)} clips={lesson.id === 'present'} />}
       </article>)}</div>}
     {!onScenario && activeSpeech && <button className="button subtle voice-button" type="button" onClick={() => stop(owner)}><Square size={16} /> Ovozni to‘xtatish</button>}
     <form className="form" onSubmit={event => { event.preventDefault(); send(question); }}>
