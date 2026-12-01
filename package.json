@@ -1,0 +1,35 @@
+{
+  "name": "qaytadars",
+  "version": "1.0.0",
+  "description": "Maktab mavzulari uchun o‘zbekcha adaptiv darslar va testlar",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "server": "node --env-file-if-exists=.env server/local.js",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env server/local.js",
+    "school-plan": "node --env-file-if-exists=.env scripts/school-plan.js",
+    "voice:setup": "node scripts/setup-voice.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "@lichess-org/vosk-browser": "0.0.3",
+    "@mlc-ai/web-llm": "0.2.89",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "lucide-react": "^1.78.0",
+    "mongodb": "^7.9.1",
+    "onnxruntime-web": "1.26.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
