@@ -9,6 +9,7 @@ import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
 import { englishSubject, russianSubject, lessonSpeech, questionSpeechParts, speechSubject } from '../data/speech.js';
 import './style.css';
 import Optics from './optics.jsx';
+import Landing from './landing.jsx';
 import './studio.css';
 
 const Context = createContext(null);
@@ -66,7 +67,10 @@ function App() {
   const refresh = () => setRevision(n => n + 1);
 
   useEffect(() => {
-    const handler = () => { setRoute(getRoute()); window.scrollTo(0, 0); };
+    const handler = () => {
+      setRoute(getRoute());
+      if (!location.hash || location.hash.startsWith('#/')) window.scrollTo(0, 0);
+    };
     const media = matchMedia('(prefers-color-scheme: dark)');
     const system = event => setDarkSystem(event.matches);
     window.addEventListener('hashchange', handler);
@@ -103,18 +107,19 @@ function App() {
     setUser(account);
     setTheme(account.theme);
     refresh();
-    navigate(pending && account.role === 'student' ? '/' : account.role === 'teacher' ? '/sinf' : '/');
+    navigate(account.role === 'teacher' ? '/sinf' : '/yangi-dars');
   }
 
   const [page, id, assignmentId] = route;
   useEffect(() => {
     const lesson = page === 'dars' && sampleFor(id);
-    const title = lesson?.title || ({ namoyish: 'Interaktiv namoyish', laboratoriya: 'Xato laboratoriyasi', ovoz: id === 'chegirma' ? 'Chegirma doskasi' : 'Jonli suhbat', mavzular: 'Tayyor darslar' }[page] || '');
+    const title = lesson?.title || ({ 'yangi-dars': 'Yangi dars', namoyish: 'Interaktiv namoyish', laboratoriya: 'Xato laboratoriyasi', ovoz: id === 'chegirma' ? 'Chegirma doskasi' : 'Jonli suhbat', mavzular: 'Tayyor darslar' }[page] || '');
     document.title = title ? title + ' | QaytaDars' : 'QaytaDars — o‘zbekcha darslar va adaptiv testlar';
   }, [page, id]);
   const guard = (element, copy) => loading ? <Loading /> : user ? element : <SignInNotice text={copy} />;
   let screen;
   switch (page) {
+    case 'yangi-dars': screen = <Home />; break;
     case 'mavzular': screen = <Explore />; break;
     case 'dars': screen = <Lesson key={id + (assignmentId || '')} id={id} assignmentId={assignmentId} />; break;
     case 'namoyish': screen = <DiscountDemo />; break;
@@ -128,7 +133,7 @@ function App() {
     case 'sinf': screen = guard(user?.role === 'teacher' ? <Teacher /> : <Classroom />, 'Sinf topshiriqlari uchun akkauntingga kir.'); break;
     case 'tariflar': screen = <Plans />; break;
     case 'sozlamalar': screen = <Preferences />; break;
-    default: screen = <Home />;
+    default: screen = <Landing demo={<DiscountDemo embedded />} />;
   }
 
   return <Context.Provider value={{ user, setUser, theme, dark, changeTheme, setToast, health, revision, refresh, page, loading, pending, setPending }}>
@@ -145,15 +150,17 @@ function Header() {
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [page]);
   const links = [['Mavzular', 'mavzular'], ['Jonli suhbat', 'ovoz'], ['Darslarim', 'darslarim'], ['Xatolar daftari', 'xatolar'], ['Sinf', 'sinf']];
+  const welcomeLinks = [['Dars tartibi', '#dars-tartibi'], ['Test sinovi', '#mini-test'], ['Laboratoriya', '#optika-tajriba'], ['Tayyor darslar', '#tayyor-mavzular'], ['Jonli suhbat', '#/ovoz']];
   async function logout() {
     try { await api('/logout', {}); setUser(null); setMenu(false); navigate('/'); }
     catch (error) { setToast(error.message); }
   }
-  return <header className="site-header">
+  return <header className={page ? 'site-header' : 'site-header landing-header'}>
     <a className="skip" href="#main" onClick={event => { event.preventDefault(); const main = document.querySelector('main'); main.tabIndex = -1; main.focus(); }}>Asosiy mazmunga o‘tish</a>
     <div className="header-inner">
       <Brand />
-      <nav aria-label="Asosiy menyu" className={menu ? 'site-nav open' : 'site-nav'}>{links.map(([text, path]) => <a href={'#/' + path} className={(page === path ? 'active ' : '') + (path === 'ovoz' ? 'nav-voice' : '')} aria-current={page === path ? 'page' : undefined} key={path}>{path === 'ovoz' && <AudioLines size={17} />}{text}</a>)}
+      <nav aria-label="Asosiy menyu" className={menu ? 'site-nav open' : 'site-nav'}>{page ? links.map(([text, path]) => <a href={'#/' + path} className={(page === path ? 'active ' : '') + (path === 'ovoz' ? 'nav-voice' : '')} aria-current={page === path ? 'page' : undefined} key={path}>{path === 'ovoz' && <AudioLines size={17} />}{text}</a>)
+        : welcomeLinks.map(([label, href]) => <a href={href} key={href} onClick={() => setMenu(false)}>{label}</a>)}
         <a className="mobile-only" href="#/tariflar">Tariflar</a>{user && <button className="mobile-only nav-button" onClick={logout}>Chiqish</button>}</nav>
       <div className="header-actions">
         <button className="icon-button" aria-label={dark ? 'Yorug‘ rejim' : 'Qorong‘i rejim'} onClick={() => changeTheme(dark ? 'light' : 'dark')}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
@@ -237,7 +244,7 @@ function Home() {
     <section className="hero section">
       <div className="hero-inner">
         <div className="hero-copy">
-          <h1>Savolingdan<br /><em>dars boshlanadi.</em></h1>
+          <h1>Yangi <em>dars yarat.</em></h1>
           <p>Savolingni yoz. Mavzuni o‘zbekcha misol bilan o‘rgan, keyin o‘zingni testda sinab ko‘r.</p>
           <a className="compact-studio-link" href="#/ovoz"><Mic size={18} /> Jonli suhbat <ArrowUpRight size={16} /></a>
           <form className="prompt-box" onSubmit={start}>
@@ -277,13 +284,13 @@ function Explore() {
   const items = catalog.filter(item => (!subject || item.subject === subject) && (!grade || Number(grade) === item.grade) &&
     (item.title + ' ' + item.subject).toLowerCase().includes(query.toLowerCase().trim()));
   return <section className="section page">
-    <PageHeading title="Mavzular" detail="Tayyor darsni och yoki o‘zingga kerak mavzuni yoz."><a href="#/" className="button"><Plus size={17} /> Yangi dars</a></PageHeading>
+    <PageHeading title="Mavzular" detail="Tayyor darsni och yoki o‘zingga kerak mavzuni yoz."><a href="#/yangi-dars" className="button"><Plus size={17} /> Yangi dars</a></PageHeading>
     <div className="filter-row"><label className="search"><Search size={18} /><input aria-label="Mavzu qidirish" value={query} onChange={event => setQuery(event.target.value)} placeholder="Mavzu qidirish" /></label>
       <Select aria-label="Fan" value={subject} onChange={event => setSubject(event.target.value)}><option value="">Barcha fanlar</option>{subjects.map(item => <option key={item}>{item}</option>)}</Select>
       <Select aria-label="Sinf" value={grade} onChange={event => setGrade(event.target.value)}><option value="">Barcha sinflar</option>{grades.map(item => <option value={item} key={item}>{item}-sinf</option>)}</Select>
       <span className="filter-count" aria-live="polite">{items.length} ta dars</span></div>
     {items.length ? <div className="topic-grid">{items.map(item => <LinkCard key={item.id} item={item} />)}</div> :
-      <Empty icon={Search} title="Tayyor dars topilmadi" body="Mavzuni yozib, sinfingga mos yangi dars so‘rashing mumkin." href="#/" button="Mavzu yozish" />}
+      <Empty icon={Search} title="Tayyor dars topilmadi" body="Mavzuni yozib, sinfingga mos yangi dars so‘rashing mumkin." href="#/yangi-dars" button="Mavzu yozish" />}
   </section>;
 }
 
@@ -543,20 +550,20 @@ function DemoQuestion({ stage, onResult }) {
 
 const demoSteps = [['first', 'Javob ber'], ['explain', 'Farqni ko‘r'], ['retry', 'Yangi misol']];
 
-function DiscountDemo() {
+function DiscountDemo({ embedded = false }) {
   const [stage, setStage] = useState('first');
   const [first, setFirst] = useState(null);
   const [result, setResult] = useState(null);
   const heading = useRef(null);
   const activeStep = stage === 'done' ? demoSteps.length : demoSteps.findIndex(([value]) => value === stage);
-  useEffect(() => { heading.current?.focus(); }, [stage]);
-  return <section className="section page demo-page">
-    <a className="back" href="#/"><ChevronLeft size={17} /> Bosh sahifa</a>
-    <div className="demo-intro">
+  useEffect(() => { if (!embedded || stage !== 'first') heading.current?.focus({ preventScroll: embedded }); }, [stage, embedded]);
+  return <section className={embedded ? 'demo-page demo-embedded' : 'section page demo-page'}>
+    {!embedded && <a className="back" href="#/"><ChevronLeft size={17} /> Bosh sahifa</a>}
+    {embedded ? <h3 className="demo-embedded-title" ref={heading} tabIndex={-1}>Foiz va chegirma</h3> : <div className="demo-intro">
       <span className="tag">1 daqiqalik namoyish · Matematika</span>
       <h1 ref={heading} tabIndex={-1}>Xato nimadan chiqdi?</h1>
       <p>QaytaDars javobingga mos tushuntiradi va yangi misolda tushunganingni tekshiradi.</p>
-    </div>
+    </div>}
     <ol className="steps demo-steps" aria-label="Namoyish bosqichlari">{demoSteps.map(([value, label], index) =>
       <li key={value} className={index === activeStep ? 'current' : index < activeStep ? 'done' : ''} aria-current={index === activeStep ? 'step' : undefined}>
         <span>{index < activeStep ? <Check size={16} /> : index + 1}</span>{label}
@@ -577,7 +584,7 @@ function DiscountDemo() {
       </div>}
     </div>
     <p className="demo-footnote">Bu namoyish uchun akkaunt yoki jonli AI kerak emas.</p>
-    <a className="lab-link simple-link" href="#/ovoz">Ovozli suhbatni ochish <ArrowUpRight size={16} /></a>
+    {!embedded && <a className="lab-link simple-link" href="#/ovoz">Ovozli suhbatni ochish <ArrowUpRight size={16} /></a>}
   </section>;
 }
 
@@ -634,7 +641,7 @@ function History() {
   const list = useLoad('/progress', [], revision);
   return <section className="section page"><PageHeading title="Mening darslarim" detail="Boshlagan darslaring va test natijalaring." /><Alert text={list.error} />
     {list.loading ? <Loading /> : list.data.length ? <div className="list-panel">{list.data.map(item => <a className="list-row" href={'#/dars/' + item.lessonId} key={item.id}><span className="tile-icon"><BookOpen size={21} /></span><span><strong>{item.title}</strong><small>{item.subject}</small></span><span className="tag">{item.state === 'complete' ? item.score + ' / ' + item.total : 'Boshlangan'}</span><ChevronRight size={18} /></a>)}</div> :
-    <Empty title="Birinchi darsingni boshlashga tayyormisan?" body="Boshlagan dars shu yerda saqlanadi." href="#/" button="Yangi dars" />}</section>;
+    <Empty title="Birinchi darsingni boshlashga tayyormisan?" body="Boshlagan dars shu yerda saqlanadi." href="#/yangi-dars" button="Yangi dars" />}</section>;
 }
 
 function Notebook() {

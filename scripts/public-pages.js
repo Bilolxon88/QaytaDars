@@ -23,7 +23,8 @@ function render(template, lesson, origin) {
   const content = lesson
     ? '<main><h1>' + escape(lesson.title) + '</h1><p>' + escape(lesson.subject) + ', ' + lesson.grade + '-sinf</p><p>' + escape(lesson.simple) +
       '</p><h2>Testga tayyorgarlik</h2><ul>' + lesson.questions.map(question => '<li>' + escape(question.study) + '</li>').join('') + '</ul>' + links + '</main>'
-    : '<main><h1>QaytaDars — o‘zbekcha maktab darslari</h1><p>' + escape(description) + '</p><h2>Tayyor darslar</h2>' + links + '</main>';
+    : '<main><h1>Savolingdan dars boshlanadi.</h1><p>' + escape(description) +
+      '</p><a href="/#/yangi-dars">Savol berish</a><h2>Tayyor darslar</h2>' + links + '</main>';
   return template.replace(/<title>.*?<\/title>/, '<title>' + escape(title) + '</title>')
     .replace(/(<meta name="description" content=")[^"]*/, (_match, start) => start + escape(description))
     .replace(/(<meta property="og:title" content=")[^"]*/, (_match, start) => start + escape(title))
