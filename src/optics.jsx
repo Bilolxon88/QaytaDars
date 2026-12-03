@@ -32,6 +32,7 @@ export default function Optics({ next, preset }) {
       <path d="M0 118H440" stroke="#92d4ef" /><path d="M220 8V234" stroke="#c5dbff" strokeDasharray="3 5" />
       <circle cx="220" cy="118" r="50" stroke="#c7d3eb" strokeOpacity=".32" fill="none" strokeDasharray="1 5" />
       <path d={path} fill="none" stroke="#ffd98d" strokeOpacity=".16" strokeWidth="11" strokeLinejoin="round" />
+      {preset && <path d={path} fill="none" stroke="#ffd98d" strokeOpacity=".72" strokeWidth="2" strokeLinejoin="round" />}
       <path key={preset ? preset.angle + preset.medium : 'ray'} className={preset ? 'optics-preset-ray' : undefined} pathLength="1" d={path} fill="none" stroke="#ffd98d" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={startX} cy={startY} r="4" fill="#ffe7a9" /><circle cx="220" cy="118" r="4" fill="#fff" />
       <g fill="#eff5ff" fontSize="14"><text x="15" y="30">Havo</text><text x="15" y="146">{medium.name}</text>
