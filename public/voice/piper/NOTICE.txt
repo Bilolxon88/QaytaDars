@@ -1,0 +1,19 @@
+The English voice is Piper en_US-joe-medium. The Russian voice is Piper
+ru_RU-denis-medium. The voice datasets and shared Dutch base dataset are
+released under CC0 by the Open Home Foundation Voice project.
+
+Voice information and training data:
+https://github.com/OHF-Voice/voice-datasets
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium
+
+The INT8 ONNX files and voice configs come from this published revision:
+https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/tree/1455883dac179e571c6508ac288944ef5e6b716d
+
+The phonemizer is distributed by @diffusionstudio/piper-wasm 1.0.0.
+The package metadata declares MIT. The embedded eSpeak NG component is
+GPL-3.0-or-later. Source and build instructions:
+https://github.com/diffusionstudio/piper-wasm
+https://github.com/rhasspy/espeak-ng
+https://github.com/wide-video/piper-phonemize
+https://www.gnu.org/licenses/gpl-3.0.html

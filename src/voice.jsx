@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Square, Volume2 } from 'lucide-react';
 import VoiceWorker from './voice-worker.js?worker';
+import PiperWorker from './piper-worker.js?worker';
 import { englishClipPath } from '../data/speech.js';
 
 const VoiceContext = createContext(null);
@@ -16,6 +17,7 @@ const normalize = text => text.replace(/(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g,
 
 export function VoiceProvider({ children }) {
   const worker = useRef(null);
+  const piper = useRef(null);
   const audio = useRef(null);
   const active = useRef(null);
   const program = useRef(null);
@@ -30,7 +32,9 @@ export function VoiceProvider({ children }) {
     clearTimeout(job.timeout);
     if (job.source) job.source.stop();
     if (job.synthesis) job.synthesis.cancel();
-    worker.current?.postMessage({ id: ++sequence.current });
+    const cancellation = { id: ++sequence.current };
+    if (job.foreign) piper.current?.postMessage(cancellation);
+    else worker.current?.postMessage(cancellation);
     job.complete(error);
   }
 
@@ -76,7 +80,8 @@ export function VoiceProvider({ children }) {
       if (active.current !== job) return;
       const voices = synthesis?.getVoices() ?? [];
       const matching = voices.filter(item => item.localService && item.lang.toLowerCase().split(/[-_]/)[0] === language);
-      const voice = matching.find(item => item.lang.toLowerCase() === locale.toLowerCase()) || matching[0];
+      const voice = matching.find(item => item.lang.toLowerCase() === locale.toLowerCase() && /natural|enhanced|premium/i.test(item.name))
+        || matching.find(item => item.lang.toLowerCase() === locale.toLowerCase()) || matching[0];
       if (!voice) {
         if (wait && synthesis?.addEventListener && voices.length === 0) {
           const resume = () => {
@@ -109,6 +114,38 @@ export function VoiceProvider({ children }) {
     speak(true);
   }
 
+  function fallbackForeign(job) {
+    if (active.current !== job) return;
+    try { playForeign(job, job.text, job.language); }
+    catch { finish(job.id, speechError); }
+  }
+
+  function playPiper(job) {
+    if (active.current !== job) return;
+    job.foreign = true;
+    if (!piper.current) {
+      const engine = new PiperWorker();
+      piper.current = engine;
+      engine.onmessage = async ({ data }) => {
+        const current = active.current;
+        if (current?.id !== data.id) return;
+        if (data.failed) { fallbackForeign(current); return; }
+        try {
+          await current.ready;
+          if (active.current !== current) return;
+          const buffer = makeSpeechBuffer(audio.current, data.parts, data.sampleRate);
+          playBuffer(current, audio.current, buffer);
+        } catch { fallbackForeign(current); }
+      };
+      engine.onerror = () => {
+        engine.terminate();
+        if (piper.current === engine) piper.current = null;
+        if (active.current?.foreign) fallbackForeign(active.current);
+      };
+    }
+    piper.current.postMessage({ id: job.id, text: job.text, language: job.language });
+  }
+
   function startPart(owner, text, language, clips) {
     const id = ++sequence.current;
     let complete;
@@ -119,20 +156,23 @@ export function VoiceProvider({ children }) {
     job.timeout = setTimeout(() => finish(id, speechError), 45000);
     try {
       if (speechLanguages[language]) {
+        job.text = text;
+        job.language = language;
+        job.ready = prepare();
+        job.ready.catch(() => finish(id, speechError));
         if (language === 'en' && clips) {
-          const ready = prepare();
           const context = audio.current;
           void (async () => {
-            const [response] = await Promise.all([fetch(englishClipPath(text), { signal: job.controller.signal }), ready]);
+            const [response] = await Promise.all([fetch(englishClipPath(text), { signal: job.controller.signal }), job.ready]);
             if (!response.ok) throw new Error('English audio unavailable');
             const buffer = await context.decodeAudioData(await response.arrayBuffer());
             playBuffer(job, context, buffer);
           })().catch(() => {
             if (active.current !== job) return;
-            try { playForeign(job, text, language); } catch { finish(id, speechError); }
+            try { playPiper(job); } catch { fallbackForeign(job); }
           });
         } else {
-          playForeign(job, text, language);
+          try { playPiper(job); } catch { fallbackForeign(job); }
         }
         return playing;
       }
@@ -148,14 +188,7 @@ export function VoiceProvider({ children }) {
           try {
             await current.ready;
             if (active.current !== current) return;
-            const gap = 2400;
-            const length = data.parts.reduce((total, part) => total + part.length + gap, -gap);
-            const buffer = context.createBuffer(1, length, 24000);
-            let offset = 0;
-            for (const part of data.parts) {
-              buffer.copyToChannel(part, 0, offset);
-              offset += part.length + gap;
-            }
+            const buffer = makeSpeechBuffer(context, data.parts, 24000);
             playBuffer(current, context, buffer);
           } catch { finish(data.id, speechError); }
         };
@@ -192,6 +225,7 @@ export function VoiceProvider({ children }) {
   useEffect(() => () => {
     clearTimeout(active.current?.timeout);
     worker.current?.terminate();
+    piper.current?.terminate();
     audio.current?.close().catch(() => {});
     const synthesis = active.current?.synthesis;
     active.current?.controller.abort();
@@ -202,6 +236,18 @@ export function VoiceProvider({ children }) {
   }, []);
 
   return <VoiceContext.Provider value={{ status, start, stop, prepare }}>{children}</VoiceContext.Provider>;
+}
+
+function makeSpeechBuffer(context, parts, sampleRate) {
+  const gap = Math.round(sampleRate * .12);
+  const length = parts.reduce((total, part) => total + part.length + gap, -gap);
+  const buffer = context.createBuffer(1, length, sampleRate);
+  let offset = 0;
+  for (const samples of parts) {
+    buffer.copyToChannel(samples, 0, offset);
+    offset += samples.length + gap;
+  }
+  return buffer;
 }
 
 export function ListenButton({ text, label = 'Tingla', parts, clips }) {

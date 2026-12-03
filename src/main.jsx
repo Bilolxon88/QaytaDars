@@ -6,7 +6,7 @@ import '@fontsource-variable/newsreader';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, topics as catalog, subjects } from '../data/topics';
 import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
-import { englishSubject, russianSubject, lessonSpeech, questionSpeechParts, speechSubject } from '../data/speech.js';
+import { englishSubject, russianSubject, lessonLanguage, lessonSpeech, questionSpeechParts, speechSubject } from '../data/speech.js';
 import './style.css';
 import Optics from './optics.jsx';
 import Landing from './landing.jsx';
@@ -339,6 +339,20 @@ function QuestionAudio({ question, lesson }) {
     parts={questionSpeechParts(question, lesson.subject, question.englishSpeech)} />;
 }
 
+function LanguageExamples({ lesson }) {
+  const language = lessonLanguage(lesson.subject);
+  if (!language || !lesson.examples?.length) return null;
+  return <section className="language-examples" aria-label="Tarjimali misollar">
+    <h2>Misol va tarjima</h2>
+    {lesson.examples.map(({ phrase, meaning, why }) => <article className="language-example" key={phrase}>
+      <p className="language-phrase" lang={language}>{phrase}</p>
+      <p>{meaning}</p>
+      <p className="language-why">{why}</p>
+      <ListenButton text={phrase} parts={[{ text: phrase, language }]} label="Talaffuzni tingla" />
+    </article>)}
+  </section>;
+}
+
 function Preparation({ lesson, questions }) {
   const [practice, setPractice] = useState(false);
   const [index, setIndex] = useState(0);
@@ -452,6 +466,7 @@ function Lesson({ id, assignmentId }) {
           <div className="segments reading-tabs" aria-label="Tushuntirish uslubi">{readingStyles.map(([value,label]) => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{label}</button>)}</div>
           <div className="lesson-text">{lesson[mode]}</div>
           <LessonAudio text={lesson[mode]} label="Darsni tingla" lesson={lesson} />
+          <LanguageExamples lesson={lesson} />
           <TutorEntry lesson={lesson} />
           <Preparation lesson={lesson} questions={studyQuestions} />
           <button className="button" onClick={() => changePhase('mashq')}>Mashqni boshlash</button></div>

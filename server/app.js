@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { catalog, publicLesson } from '../data/catalog.js';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, subjects } from '../data/topics.js';
-import { inferLanguageSubject } from '../data/speech.js';
+import { inferLanguageSubject, lessonLanguage } from '../data/speech.js';
 import { get, list, save, insert, remove, consume, refund } from './store.js';
 import { completeStudyRetries, generateLesson, provider } from './ai.js';
 import { liveConversation } from './live-conversation.js';
@@ -244,9 +244,14 @@ app.post('/api/lessons', async (req, res) => {
       !/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(image)))
     throw fail(400, 'JPG, PNG yoki WebP formatidagi 2 MB gacha rasm yuklang.');
   if (topic.length < 3 && !image) throw fail(400, 'Mavzu yoki surat qo‘shing.');
-  const requestId = hash(JSON.stringify(['study-uz-v2', req.user.id, topic, grade, subject, image || '']));
+  const lessonKey = version => hash(JSON.stringify([version, req.user.id, topic, grade, subject, image || '']));
+  const requestId = lessonKey(!subject || lessonLanguage(subject) ? 'study-uz-v3' : 'study-uz-v2');
   const existing = await get('generated', requestId);
   if (existing) return res.json(publicLesson(completeStudyRetries(existing)));
+  if (!subject) {
+    const saved = await get('generated', lessonKey('study-uz-v2'));
+    if (saved && !lessonLanguage(saved.subject)) return res.json(publicLesson(completeStudyRetries(saved)));
+  }
   const sampleTopic = !image && matchReadyTopic(topic, grade, subject);
   const sample = sampleTopic && catalog.find(lesson => lesson.id === sampleTopic.id);
   if (sample) return res.json(publicLesson(sample));

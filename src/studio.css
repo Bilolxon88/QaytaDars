@@ -73,6 +73,11 @@
 .recall-card h4 { margin: 6px 0; font-size: 1.2rem; }
 .recall-card .button-row { margin-top: 15px; align-items: center; }
 .language-tile { display: grid; place-items: center; aspect-ratio: 2 / 1; color: var(--accent-ink); font: italic 600 clamp(2rem,4vw,3.4rem) var(--display); background: var(--graph-paper), var(--accent-soft); }
+.language-examples { display: grid; gap: 12px; margin-block: 24px; }
+.language-examples h2 { font: 630 clamp(1.6rem,3vw,2.25rem)/1.1 var(--display); letter-spacing: -.035em; }
+.language-example { border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: 12px; padding: 13px 16px; background: var(--surface); overflow-wrap: anywhere; }
+.language-example .language-phrase { font-weight: 710; color: var(--ink); font-size: 1.11rem; }
+.language-why { font-size: .91rem; margin: 5px 0 9px; }
 @media (max-width: 540px) {
   .optics { padding: 15px; border-radius: 16px; }
   .report-filter { align-items: stretch; flex-direction: column; }

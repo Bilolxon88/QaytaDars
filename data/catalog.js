@@ -90,6 +90,10 @@ export const catalog = [
     simple:'Kalitingni yo‘qotgansan va u hozir ham yo‘q. Inglizchada hozirgi natijani aytish uchun «I have lost my key» deysan. Bu «Present Perfect» zamoni.',
     detail:'1. Egani top: «I», «you», «we», «they» bilan «have»; «he», «she», «it» bilan «has».\n2. Fe’lning uchinchi shaklini qo‘sh. Masalan, «lose» fe’lining uchinchi shakli «lost».\n3. «Yesterday» kabi tugagan vaqt aytilsa, odatda «Past Simple» ishlat: «I lost my key yesterday».',
     example:'1. Vaziyat: Maya derazani ochgan, deraza hozir ochiq.\n2. Maya — «she», shuning uchun «has» tanlaymiz. «Open» fe’lining uchinchi shakli — «opened».\n3. Natija: «Maya has opened the window». Ya’ni Maya derazani ochgan va natija hozir ko‘rinib turibdi.',
+    examples: [
+      { phrase: 'I have lost my key.', meaning: 'Kalitimni yo‘qotib qo‘ydim.', why: 'Kalit hozir ham yo‘q. «I» bilan «have» keladi, «lose» fe’lining bu shakli «lost».' },
+      { phrase: 'I lost my key yesterday.', meaning: 'Men kecha kalitimni yo‘qotdim.', why: '«Yesterday» tugagan aniq vaqtni bildiradi. Shu gapda oddiy o‘tgan zamondagi «lost» ishlatiladi.' },
+    ],
     questions:[
       question('Have va has','She ___ finished her homework.',['have','has','is'],1,'«She» bilan «has» ishlatiladi.','He ___ visited London.',['has','have','does'],0,'«He» bilan «has» ishlatiladi.',
         { main: { prompt: true, options: true }, retry: { prompt: true, options: true } }),
@@ -105,6 +109,10 @@ export const catalog = [
     simple: 'Biror narsa kimga berilganini aytishda rus tilida so‘zning shakli o‘zgaradi. Masalan, «мама» — ona, «маме» — onaga.',
     detail: 'Avval ishni kim bajarganini top. Keyin «Кому?» deb so‘ra. «Я дал другу ключ» gapida kalit bergan odam — men, kalitni olgan odam esa do‘stim. Shuning uchun «друг» o‘rniga «другу» deyiladi.',
     example: 'Opamga xat yozyapman. Opam — «сестра». Kimga yozyapman? Opamga — «сестре». Butun gap «Я пишу сестре».',
+    examples: [
+      { phrase: 'Я пишу сестре.', meaning: 'Men opamga xat yozyapman.', why: 'Xatni oluvchi opam. «Кому?» degan savolga «сестра» so‘zi «сестре» shaklida javob beradi.' },
+      { phrase: 'Я дал брату книгу.', meaning: 'Men akamga kitob berdim.', why: 'Kitobni akam oldi. Kimga degan savolga «брат» so‘ziga «у» qo‘shib, «брату» deymiz.' },
+    ],
     questions: [
       question('Kimga degan savol', 'Kitobni olgan odamni topish uchun qaysi savolni berasan?', ['Кто?', 'Кому?', 'Когда?'], 1, '«Кому?» qabul qiluvchini so‘raydi.', 'Sovg‘a kimga berilganini ruscha qanday so‘raysan?', ['Кому?', 'Что?', 'Где?'], 0, 'Odamga berilgan sovg‘a haqida «Кому?» deb so‘raymiz.'),
       question('Qabul qiluvchi', '«Я пишу сестре» gapida xat kimga yozilyapti?', ['Menga', 'Opamga', 'Do‘stimga'], 1, '«Сестре» opamga degani.', '«Анна дала книгу Ивану» gapida kitob kimga berildi?', ['Annaga', 'Opamga', 'Ivanga'], 2, 'Anna kitobni berdi, Ivan oldi.'),
