@@ -9,6 +9,13 @@ const question = (skill, prompt, options, correct, explanation, retryPrompt, ret
 });
 
 const studyNotes = {
+  dativ: [
+    'Biror narsani qabul qilgan odamni topish uchun «Кому?» deb so‘ra. Bu o‘zbekchada «kimga?» degani. Masalan, «Анна дала книгу Ивану» gapida kitob Ivanga berildi.',
+    '«Я пишу сестре» gapida yozuvchi «я», xatni oluvchi esa «сестре». Kim yuborganini va kimga yuborilganini alohida top.',
+    '«Мама» va «сестра» kabi so‘zlarda oxirgi «а» o‘rniga «е» keladi. Onamga — «маме», opamga — «сестре».',
+    '«Брат» va «друг» kabi undosh bilan tugaydigan bu ikki so‘zga «у» qo‘shiladi. Akamga — «брату», do‘stimga — «другу».',
+    'Olmosh shakllarini eslab qol. «Я» kimga degan savolga «мне» (menga), «ты» esa «тебе» (senga) bo‘ladi.',
+  ],
   foiz: [
     'Sonning foizini topish uchun sonni foizga ko‘paytirib, 100 ga bo‘l. Masalan, 80 000 so‘mning 15% i 12 000 so‘m.',
     'Avval chegirma miqdorini top, keyin uni asl narxdan ayir. 40 000 so‘mga 10% chegirma berilsa, 36 000 so‘m to‘lanadi.',
@@ -94,6 +101,18 @@ export const catalog = [
       question('Savol tuzish','To‘g‘ri savolni tanla.',['Have you ever been there?','Has you ever been there?','You have ever be there?'],0,'«Have» ega oldiga chiqadi.','Qaysi savol to‘g‘ri tuzilgan?',['Have he seen it?','Has he seen it?','He has see it?'],1,'«He» bilan savolda «has» birinchi keladi.',
         { main: { options: true }, retry: { options: true } }),
     ] },
+  {
+    simple: 'Biror narsa kimga berilganini aytishda rus tilida so‘zning shakli o‘zgaradi. Masalan, «мама» — ona, «маме» — onaga.',
+    detail: 'Avval ishni kim bajarganini top. Keyin «Кому?» deb so‘ra. «Я дал другу ключ» gapida kalit bergan odam — men, kalitni olgan odam esa do‘stim. Shuning uchun «друг» o‘rniga «другу» deyiladi.',
+    example: 'Opamga xat yozyapman. Opam — «сестра». Kimga yozyapman? Opamga — «сестре». Butun gap «Я пишу сестре».',
+    questions: [
+      question('Kimga degan savol', 'Kitobni olgan odamni topish uchun qaysi savolni berasan?', ['Кто?', 'Кому?', 'Когда?'], 1, '«Кому?» qabul qiluvchini so‘raydi.', 'Sovg‘a kimga berilganini ruscha qanday so‘raysan?', ['Кому?', 'Что?', 'Где?'], 0, 'Odamga berilgan sovg‘a haqida «Кому?» deb so‘raymiz.'),
+      question('Qabul qiluvchi', '«Я пишу сестре» gapida xat kimga yozilyapti?', ['Menga', 'Opamga', 'Do‘stimga'], 1, '«Сестре» opamga degani.', '«Анна дала книгу Ивану» gapida kitob kimga berildi?', ['Annaga', 'Opamga', 'Ivanga'], 2, 'Anna kitobni berdi, Ivan oldi.'),
+      question('Ona va opa', 'Onamga gul berdim. «Onamga» uchun ruscha so‘zni tanla.', ['мама', 'маму', 'маме'], 2, '«Мама» oxiridagi «а» o‘rniga «е» yoziladi.', 'Opamga qo‘ng‘iroq qildim. «Opamga» qaysi shakl?', ['сестре', 'сестра', 'сестру'], 0, '«Сестра» so‘zining bu shakli «сестре».'),
+      question('Aka va do‘st', 'Do‘stimga kalit berdim. «Do‘stimga» qaysi so‘z?', ['друг', 'другу', 'друга'], 1, '«Друг» so‘ziga «у» qo‘shiladi.', 'Akamga xat yozdim. «Akamga» qanday aytiladi?', ['братом', 'брат', 'брату'], 2, '«Брат» bu gapda «брату» bo‘ladi.'),
+      question('Menga va senga', '«Menga yoz» deganda «menga» o‘rniga qaysi so‘z keladi?', ['тебе', 'я', 'мне'], 2, '«Я» o‘rniga «мне» keladi.', '«Senga sovg‘a» birikmasida «senga» ruscha qanday?', ['мне', 'тебе', 'ты'], 1, '«Ты» o‘rniga «тебе» ishlatiladi.'),
+    ],
+  },
 ].map((content, index) => {
   const topic = topics[index];
   return {

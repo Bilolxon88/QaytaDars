@@ -31,13 +31,23 @@ export const topics = [
     "subject": "Ingliz tili",
     "title": "Present Perfect",
     "grade": 8,
-    "image": "/media/math.webp",
+    "lettering": "have · has",
     "summary": "O‘tmishdagi ishning hozir bilan bog‘liqligini ifodalashni mashq qil."
+  },
+  {
+    "id": "dativ",
+    "subject": "Rus tili",
+    "title": "Rus tilida jo‘nalish kelishigi",
+    "grade": 6,
+    "lettering": "Кому?",
+    "summary": "Xat kimga yuborildi? Gapdagi qabul qiluvchini top va uning nomini ruscha to‘g‘ri shaklda ayt."
   }
 ];
 
 export function matchReadyTopic(topic, grade, subject) {
   const normalize = value => value.normalize('NFC').toLowerCase().replace(/[‘’ʻʼ\x60']/g, '').replace(/\s+/g, ' ').trim();
   const text = normalize(topic);
-  return topics.find(lesson => lesson.grade === grade && (!subject || lesson.subject === subject) && normalize(lesson.title) === text);
+  const aliases = { dativ: ['Дательный падеж', 'Jo‘nalish kelishigi rus tilida'] };
+  return topics.find(lesson => lesson.grade === grade && (!subject || lesson.subject === subject) &&
+    [lesson.title, ...(aliases[lesson.id] || [])].some(title => normalize(title) === text));
 }

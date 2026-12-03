@@ -9,6 +9,7 @@ Faqat bitta ixcham JSON obyekt qaytar. Izohli kirish, kod bloki, HTML yoki LaTeX
 
 const rule = `${teachingRule}
 Dars: title, subject, summary, simple, detail, example, questions. Ingliz grammatikasi va lug‘atida subject aniq "Ingliz tili", rus grammatikasi va lug‘atida "Rus tili". simple: asosiy g‘oya va odatiy vaziyat, 2–3 sodda jumla. detail: sabab va yechish tartibi. example: testdagidan farqli bitta yechilgan misol, uch qatorda: "1. Nima ma’lum", "2. Qoidani qo‘lla", "3. Natija". Aynan 5 ta savol bo‘lsin.
+title, subject, summary, simple, detail va example maydonlari JSON satr bo‘lsin. Uch qadamni ham bitta example satriga yoz. Sarlavha va fan nomini o‘zbekcha yoz, tilga oid atamani asl shaklida qoldir.
 Har savol boshqa ko‘nikmani tekshirsin. Maydonlar: skill, study, prompt, options, correct, explanation, hints (2 ta qisqa yo‘l-yo‘riq), retry (prompt, options, correct, explanation). Inglizcha va ruscha parchalarni barcha shu matnlarda «...» ichida yoz.
 study testdan oldin ko‘rinadi: qoidani va uni qanday qo‘llashni 1–2 sodda jumlada o‘rgat. Hisoblash yoki grammatikada boshqa misolning asosiy qadamini ko‘rsat. Asosiy va retry savollarini shu bilim bilan yechish mumkin bo‘lsin; yangi atamani study yoki savolning o‘zida tushuntir.
 retry shu ko‘nikmani boshqa sonlar, ma’lumotlar yoki vaziyatda tekshirsin. Savollarda javobni oshkor qilma.
@@ -41,6 +42,15 @@ function field(value, max = 1800) {
   if (typeof value !== 'string' || !value.trim())
     throw new LessonValidationError('Dars javobi to‘liq chiqmadi. Yana urinib ko‘ring.', 'Barcha majburiy matn maydonlarini to‘ldir.');
   return value.trim().slice(0, max);
+}
+
+function teachingText(raw, name) {
+  const value = raw[name];
+  if (typeof value === 'string' && value.trim()) return field(value);
+  if (Array.isArray(value) && value.length && value.every(line => typeof line === 'string' && line.trim()))
+    return field(value.map(line => line.trim()).join('\n'));
+  throw new LessonValidationError('Dars tushuntirishi to‘liq kelmadi. Yana urinib ko‘ring.',
+    name + ' maydoni uchun o‘zbekcha tushuntirishni bitta JSON satr qiymatiga yoz. Boshqa majburiy maydonlarni ham saqla.');
 }
 
 const comparable = value => value.normalize('NFC').trim().replace(/^(?:«(.*)»|“(.*)”|"(.*)")$/su, '$1$2$3')
@@ -95,7 +105,7 @@ export function validateLesson(raw, grade, subject) {
   const lesson = {
     id: randomUUID(), grade, source: 'ai',
     title: field(raw.title, 110), subject: subject || speechSubject(field(raw.subject, 55)), summary: field(raw.summary, 220),
-    simple: field(raw.simple), detail: field(raw.detail), example: field(raw.example),
+    simple: teachingText(raw, 'simple'), detail: teachingText(raw, 'detail'), example: teachingText(raw, 'example'),
     questions: raw.questions.map(question => {
       const main = validateQuestion(question);
       const skill = field(question.skill, 85);
@@ -135,6 +145,26 @@ function applyRetries(lesson, result) {
     return { ...question, ...validateRetry(question, { prompt, options, correct, explanation }, hints) };
   });
   return { ...lesson, questions };
+}
+
+// Reconstruct the same exercise on every read so grading also works for older saved lessons.
+export function completeStudyRetries(lesson) {
+  if (lesson.questions.every(item => item.retry)) return lesson;
+  const key = value => typeof value === 'string' ? comparablePrompt(value) : '';
+  const cards = lesson.questions.filter(item => key(item.skill) && key(item.study));
+  const unique = cards.filter(item => cards.every(other => other === item ||
+    (key(other.skill) !== key(item.skill) && key(other.study) !== key(item.study))));
+  if (unique.length < 3) return lesson;
+  return { ...lesson, questions: lesson.questions.map((item, index) => {
+    if (item.retry || !unique.includes(item)) return item;
+    const options = unique.filter(other => other !== item).slice(0, 2).map(other => other.skill);
+    const correct = index % 3;
+    options.splice(correct, 0, item.skill);
+    return { ...item, retry: {
+      prompt: 'Darsda quyidagi qoida qaysi ko‘nikma uchun berilgan? ' + item.study,
+      options, correct, explanation: item.skill + '. ' + item.study,
+    }, hints: ['Qoida qaysi ishni bajarishni o‘rgatyapti?', 'Variantlardan shu amalni ifodalaganini tanla.'] };
+  }) };
 }
 
 function parseLesson(payload, finishReason) {
@@ -226,7 +256,7 @@ export async function generateLesson({ topic, grade, subject, image }) {
     } catch (error) {
       if (!(error instanceof LessonValidationError) || signal.aborted) throw error;
       messages[0].content += `\nOldingi dars tekshiruvdan o‘tmadi. Darsni yangidan tuz. ${error.correction}`;
-      return validateLesson(await requestLesson(), grade, subject);
+      lesson = validateLesson(await requestLesson(), grade, subject);
     }
     if (cloudImage) return lesson;
     const missing = lesson.questions.flatMap(({ retry, skill, study, prompt }, index) => retry ? [] : [{ index, skill, study, prompt }]);

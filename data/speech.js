@@ -11,8 +11,8 @@ const englishWords = /^(?:a|an|the|of|to|i|you|he|she|it|we|they|my|your|is|am|a
 
 export function speechSubject(subject) {
   const value = typeof subject === 'string' ? subject.trim() : '';
-  if (/\b(?:ingliz(?:cha)?|english)\b|английск/iu.test(value)) return englishSubject;
-  if (/\b(?:rus(?:cha)?|russian)\b|русск/iu.test(value)) return russianSubject;
+  if (/\b(?:ingliz(?:cha(?:da|sida|si(?:ni)?)?)?|english)\b|английск/iu.test(value)) return englishSubject;
+  if (/\b(?:rus(?:cha(?:da|sida|si(?:ni)?)?)?|russian)\b|русск/iu.test(value)) return russianSubject;
   return value;
 }
 
@@ -47,7 +47,7 @@ function part(text, language = 'uz') {
 }
 
 export function lessonSpeech(text, subject) {
-  const english = speechSubject(subject) === englishSubject;
+  const english = speechSubject(subject) === englishSubject || speechSubject(text) === englishSubject;
   return text.split(quotes).flatMap((value, index) => {
     const trimmed = value?.trim();
     if (!trimmed) return [];

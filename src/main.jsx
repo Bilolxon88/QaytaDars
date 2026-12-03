@@ -8,6 +8,8 @@ import { matchReadyTopic, topics as catalog, subjects } from '../data/topics';
 import { ListenButton, VoiceProvider, questionSpeech } from './voice.jsx';
 import { englishSubject, russianSubject, lessonSpeech, questionSpeechParts, speechSubject } from '../data/speech.js';
 import './style.css';
+import Optics from './optics.jsx';
+import './studio.css';
 
 const Context = createContext(null);
 const useApp = () => useContext(Context);
@@ -45,7 +47,7 @@ function useLoad(path, initial, revision = 0) {
       set(previous => ({ ...previous, loading: true, error: '' }));
       api(path).then(data => active && set({ data, loading: false, error: '' }))
         .catch(error => active && set(previous => ({ ...previous, loading: false, error: error.message })));
-    }
+    } else set({ data: initial, loading: false, error: '' });
     return () => { active = false; };
   }, [path, revision]);
   return state;
@@ -148,7 +150,7 @@ function Header() {
     catch (error) { setToast(error.message); }
   }
   return <header className="site-header">
-    <a className="skip" href="#main" onClick={event => { event.preventDefault(); document.querySelector('main')?.scrollIntoView(); }}>Asosiy mazmunga o‘tish</a>
+    <a className="skip" href="#main" onClick={event => { event.preventDefault(); const main = document.querySelector('main'); main.tabIndex = -1; main.focus(); }}>Asosiy mazmunga o‘tish</a>
     <div className="header-inner">
       <Brand />
       <nav aria-label="Asosiy menyu" className={menu ? 'site-nav open' : 'site-nav'}>{links.map(([text, path]) => <a href={'#/' + path} className={(page === path ? 'active ' : '') + (path === 'ovoz' ? 'nav-voice' : '')} aria-current={page === path ? 'page' : undefined} key={path}>{path === 'ovoz' && <AudioLines size={17} />}{text}</a>)}
@@ -177,6 +179,7 @@ const topicTone = subject => ['Fizika', 'Kimyo', 'Tabiiy fanlar'].includes(subje
 function LinkCard({ item }) {
   return <a href={lessonLink(item.id)} className="topic-card" data-tone={topicTone(item.subject)}>
     {item.image && <img src={item.image} alt="" loading="lazy" />}
+    {!item.image && item.lettering && <div className="language-tile" lang={item.subject === 'Rus tili' ? 'ru' : 'en'} aria-hidden="true">{item.lettering}</div>}
     <div className="topic-copy"><span className="tag">{item.subject} · {item.grade}-sinf</span><h3>{item.title}</h3><p>{item.summary}</p><span className="card-open" aria-hidden="true"><ArrowUpRight size={19} /></span></div>
   </a>;
 }
@@ -235,7 +238,7 @@ function Home() {
       <div className="hero-inner">
         <div className="hero-copy">
           <h1>Savolingdan<br /><em>dars boshlanadi.</em></h1>
-          <p>Mavzu yoz, o‘zbekcha dars ol va yangi bilimni mashqda sinab ko‘r.</p>
+          <p>Savolingni yoz. Mavzuni o‘zbekcha misol bilan o‘rgan, keyin o‘zingni testda sinab ko‘r.</p>
           <a className="compact-studio-link" href="#/ovoz"><Mic size={18} /> Jonli suhbat <ArrowUpRight size={16} /></a>
           <form className="prompt-box" onSubmit={start}>
             <label className="sr-only" htmlFor="topic">Mavzu yoki savoling</label>
@@ -254,15 +257,7 @@ function Home() {
           {health && !health.ai && <p className="mode-label"><span /> Namoyish rejimi <b>·</b> <a href="#/mavzular">Tayyor darslarni ochish</a></p>}
           <div className="quick-topics" aria-label="Mavzu misollari">{['Foiz va chegirma', 'Yorug‘likning sinishi'].map(item => <button key={item} onClick={() => {setTopic(item); setSubject(''); topicBox.current.focus();}}>{item}</button>)}</div>
         </div>
-        <div className="home-voice">
-          <div className="home-voice-top"><span><AudioLines size={20} /> QaytaDars AI</span><Mic size={21} aria-hidden="true" /></div>
-          <div className="home-wave" aria-hidden="true">{[10, 22, 37, 58, 44, 80, 100, 67, 49, 73, 40, 53, 32, 20, 13].map((height, i) => <i key={i} style={{ '--bar': height }} />)}</div>
-          <div className="home-voice-copy">
-            <h2>Gaplashamizmi?</h2>
-            <p>Salomlash yoki savolingni ayt. QaytaDars ovozda javob beradi.</p>
-            <a className="home-voice-action" href="#/ovoz"><Mic size={19} /> Ovozli suhbatni ochish <ArrowUpRight size={17} /></a>
-          </div>
-        </div>
+        <Optics />
       </div>
     </section>
     <div className="section return-grid">
@@ -283,7 +278,7 @@ function Explore() {
     (item.title + ' ' + item.subject).toLowerCase().includes(query.toLowerCase().trim()));
   return <section className="section page">
     <PageHeading title="Mavzular" detail="Tayyor darsni och yoki o‘zingga kerak mavzuni yoz."><a href="#/" className="button"><Plus size={17} /> Yangi dars</a></PageHeading>
-    <div className="filter-row"><label className="search"><Search size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Mavzu qidirish" /></label>
+    <div className="filter-row"><label className="search"><Search size={18} /><input aria-label="Mavzu qidirish" value={query} onChange={event => setQuery(event.target.value)} placeholder="Mavzu qidirish" /></label>
       <Select aria-label="Fan" value={subject} onChange={event => setSubject(event.target.value)}><option value="">Barcha fanlar</option>{subjects.map(item => <option key={item}>{item}</option>)}</Select>
       <Select aria-label="Sinf" value={grade} onChange={event => setGrade(event.target.value)}><option value="">Barcha sinflar</option>{grades.map(item => <option value={item} key={item}>{item}-sinf</option>)}</Select>
       <span className="filter-count" aria-live="polite">{items.length} ta dars</span></div>
@@ -338,6 +333,14 @@ function QuestionAudio({ question, lesson }) {
 }
 
 function Preparation({ lesson, questions }) {
+  const [practice, setPractice] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const card = questions[index];
+  function move(step) {
+    setIndex(value => value + step);
+    setRevealed(false);
+  }
   const language = speechSubject(lesson.subject);
   const spoken = questions.map(({ skill, study }) => [englishSubject, russianSubject].includes(language) ? study : skill + '. ' + study).join('\n');
   return <section aria-label="Testga tayyorgarlik" className="test-preparation">
@@ -347,7 +350,14 @@ function Preparation({ lesson, questions }) {
     </div></div>
     {questions.length > 0 && <><h3>Testda kerak bo‘ladigan qoidalar</h3>
       <LessonAudio text={spoken} label="Qoidalarni tingla" lesson={lesson} />
-      <ol className="lesson-text">{questions.map(({ index, skill, study }) => <li key={index}><strong>{skill}:</strong> {study}</li>)}</ol>
+      <div className="study-switch"><button type="button" className="button subtle" aria-pressed={practice} onClick={() => { setPractice(!practice); setRevealed(false); }}>{practice ? 'Barcha qoidalarni ko‘rish' : 'Qoidalarni yoddan aytib ko‘rish'}</button></div>
+      {practice && card ? <div className="recall-card">
+        <div aria-live="polite"><small>{index + 1} / {questions.length}</small><h4>{card.skill}</h4>
+          <p>{revealed ? card.study : 'Shu qoidani o‘z so‘zing bilan ayt. Keyin javobingni dars bilan solishtir.'}</p></div>
+        <div className="button-row"><button type="button" className="button subtle" onClick={() => setRevealed(!revealed)}>{revealed ? 'Qoidani yashirish' : 'Qoidani ochish'}</button>
+          <button type="button" className="icon-button" aria-label="Oldingi qoida" disabled={index === 0} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
+          <button type="button" className="icon-button" aria-label="Keyingi qoida" disabled={index === questions.length - 1} onClick={() => move(1)}><ChevronRight size={18} /></button></div>
+      </div> : <ol className="lesson-text">{questions.map(({ index, skill, study }) => <li key={index}><strong>{skill}:</strong> {study}</li>)}</ol>}
     </>}
   </section>;
 }
@@ -443,7 +453,7 @@ function Lesson({ id, assignmentId }) {
     </div>}
     {phase === 'mashq' && <>
       <details className="live-transcript"><summary>Testdan oldin qoida va misolni takrorla</summary><Preparation lesson={lesson} questions={studyQuestions} /></details>
-      {lesson.simulation ? <Simulation next={beginQuiz} /> : <Practice key={id} id={id} question={practiceQuestion} next={beginQuiz} />}
+      {lesson.simulation ? <Optics next={beginQuiz} /> : <Practice key={id} id={id} question={practiceQuestion} next={beginQuiz} />}
     </>}
     {phase === 'test' && <div className="quiz-wrap">
       <div className="quiz-top"><span className="tag">{lesson.subject}</span><span>Savol {index + 1} / {lesson.questions.length}</span></div><progress value={index} max={lesson.questions.length} aria-label="Test jarayoni" />
@@ -619,21 +629,6 @@ function Practice({ id, question, next }) {
     <div className="button-row">{canPractice && hints.length < 2 && <button className="button subtle" onClick={hint} disabled={busy}><Lightbulb size={17} /> {hints.length ? 'Keyingi ishora' : 'Ishora olish'}</button>}<button className="button subtle" onClick={next}>Testga o‘tish</button></div><Alert text={error} /></div>;
 }
 
-function Simulation({ next }) {
-  const [angle, setAngle] = useState(45);
-  const result = Math.asin(Math.sin(angle * Math.PI / 180) / 1.333) * 180 / Math.PI;
-  const incoming = 220 - Math.sin(angle * Math.PI / 180) * 128;
-  const incomingY = 110 - Math.cos(angle * Math.PI / 180) * 96;
-  const outgoing = 220 + Math.tan(result * Math.PI / 180) * 88;
-  return <div className="quiz-wrap simulation"><span className="tag">Interaktiv mashq</span><h1>Nur burchagini o‘zgartir</h1><p>Nur suvga kirganda normal chiziqqa qanday yaqinlashishini kuzat.</p>
-    <svg viewBox="0 0 440 220" role="img" aria-label={`Nur havodan suvga o‘tmoqda. Sinish burchagi ${Math.round(result)} daraja.`}>
-      <rect className="air" width="440" height="110" /><rect className="water" y="110" width="440" height="110" />
-      <path className="surface-line" d="M0 110H440" /><path className="normal-line" d="M220 15V205" />
-      <path d={`M${incoming} ${incomingY} L220 110 L${outgoing} 198`} fill="none" stroke="#ea8237" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="220" cy="110" r="5" fill="#ea8237" /><text x="18" y="34">Havo</text><text x="18" y="145">Suv</text></svg>
-    <label>Nur burchagi <strong>{angle}°</strong><input type="range" min="0" max="75" value={angle} onChange={event => setAngle(Number(event.target.value))} /></label><p>Sinish burchagi · {Math.round(result)}°</p><button className="button" onClick={next}>Testga o‘tish</button></div>;
-}
-
 function History() {
   const { revision } = useApp();
   const list = useLoad('/progress', [], revision);
@@ -712,13 +707,14 @@ function Teacher() {
   const classrooms = useLoad('/classes', [], revision);
   const progress = useLoad('/progress', [], revision);
   const [selected, setSelected] = useState('');
+  const [assignmentFilter, setAssignmentFilter] = useState('');
   const [showAssignment, setShowAssignment] = useState(false);
   const [showClass, setShowClass] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const room = classrooms.data.find(item => item.id === selected) || classrooms.data[0];
-  const report = useLoad(room && '/classes/' + room.id + '/report', null, revision);
-  const data = report.data;
+  const report = useLoad(room && '/classes/' + room.id + '/report' + (assignmentFilter ? '?assignment=' + encodeURIComponent(assignmentFilter) : ''), null, revision);
+  const data = !report.error && report.data?.classId === room?.id ? report.data : null;
   const topics = [...catalog, ...progress.data.filter(item => !sampleFor(item.lessonId)).map(item => ({ id: item.lessonId, title: item.title }))];
 
   async function createClass(event) {
@@ -726,7 +722,7 @@ function Teacher() {
     setBusy(true); setError('');
     try {
       const value = await api('/classes', Object.fromEntries(new FormData(event.currentTarget)));
-      setSelected(value.id); refresh(); setShowClass(false); setToast('Sinf yaratildi.');
+      setSelected(value.id); setAssignmentFilter(''); refresh(); setShowClass(false); setToast('Sinf yaratildi.');
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
@@ -753,20 +749,25 @@ function Teacher() {
       <label>Sinf nomi<input name="name" placeholder="9-A" required minLength={2} maxLength={48} /></label><label>Sinf darajasi<GradeSelect name="grade" defaultValue={9} /></label><button className="button" disabled={busy}>Sinfni saqlash</button></form>}
     {classrooms.loading && !room && <Loading />}
     {room && <>
-    <div className="class-toolbar"><Select value={room.id} aria-label="Sinfni tanlash" onChange={event => {setSelected(event.target.value); setShowAssignment(false);}}>{classrooms.data.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</Select>
+    <div className="class-toolbar"><Select value={room.id} aria-label="Sinfni tanlash" onChange={event => {setSelected(event.target.value); setAssignmentFilter(''); setShowAssignment(false);}}>{classrooms.data.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</Select>
       <button className="button subtle" onClick={copyCode}><Copy size={16} /> Sinf kodi <strong>{room.id}</strong></button><a className="tag" href="#/tariflar">{room.plan === 'school' ? 'Maktab tarifi' : 'Bepul tarif'}</a></div>
     {showAssignment && <form className="panel form inline-form" onSubmit={createAssignment}><label>Mavzu<Select name="lessonId" required>{topics.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</Select></label>
       <label>Muddat<input type="date" name="due" /></label><button className="button" disabled={busy}>Sinfga yuborish</button></form>}
-    {report.loading ? <Loading text="Sinf natijalari yuklanmoqda…" /> : data && <>
+    {report.loading && !data ? <Loading text="Sinf natijalari yuklanmoqda…" /> : data && <>
       <div className="metrics"><div className="panel"><Users size={21} /><strong>{data.members}</strong><span>O‘quvchi</span></div><div className="panel"><ClipboardList size={21} /><strong>{data.assignments.length}</strong><span>Topshiriq</span></div><div className="panel"><Check size={21} /><strong>{data.completed}</strong><span>Test topshirgan</span></div></div>
-      <div className="panel skill-panel">
+      {data.assignments.length > 0 && <label className="report-filter">Tahlil uchun topshiriq
+        <Select value={assignmentFilter} onChange={event => setAssignmentFilter(event.target.value)}>
+          <option value="">Barcha topshiriqlar</option>
+          {data.assignments.map((item, index) => <option key={item.id} value={item.id}>{item.title} · {item.due || new Date(item.updatedAt).toLocaleDateString('uz-UZ')} · №{data.assignments.length - index}</option>)}
+        </Select></label>}
+      <div className="panel skill-panel" aria-busy={report.loading}>
         <h2><Lightbulb size={22} /> Sinf nimada adashyapti?</h2>
         {data.misconceptions?.length ? data.misconceptions.map(({ title, students, recovered }) =>
           <div className="misconception" key={title}><strong>{title}</strong><p>{students} nafar adashdi · {recovered} nafar yangi misolni to‘g‘ri yechdi</p><progress value={recovered} max={students} aria-label={title + ': yangi misolda to‘g‘ri yechganlar'} /></div>
         ) : <p>Topshiriqdagi xato aniqlansa, shu yerda jamlangan natija ko‘rinadi.</p>}
       </div>
       <div className="panel skill-panel"><h2><TrendingUp size={22} /> Ko‘nikmalar bo‘yicha</h2>
-        {data.skills.length ? <><div className="note"><Lightbulb size={21} /><div><strong>Eng ko‘p xato qilingan ko‘nikma</strong><p>{data.skills[0].skill}</p></div></div>
+        {data.skills.length ? <>{data.skills[0].correct < data.skills[0].total && <div className="note"><Lightbulb size={21} /><div><strong>Takrorlash uchun ko‘nikma</strong><p>{data.skills[0].skill}</p></div></div>}
         {data.skills.map(item => <div className="skill-row" key={item.skill}><strong>{item.skill}</strong><progress value={item.correct} max={item.total} aria-label={item.skill} /><span>{Math.round(item.correct / item.total * 100)}%</span></div>)}</> : <p>O‘quvchilar topshiriqni bajargach, ko‘nikmalar bo‘yicha natijalar shu yerda chiqadi.</p>}
       </div>
       <div className="section-heading spaced"><h2>So‘nggi topshiriqlar</h2></div>

@@ -8,7 +8,7 @@ import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, subjects } from '../data/topics.js';
 import { inferLanguageSubject } from '../data/speech.js';
 import { get, list, save, insert, remove, consume, refund } from './store.js';
-import { generateLesson, provider } from './ai.js';
+import { completeStudyRetries, generateLesson, provider } from './ai.js';
 import { liveConversation } from './live-conversation.js';
 
 const app = express();
@@ -246,7 +246,7 @@ app.post('/api/lessons', async (req, res) => {
   if (topic.length < 3 && !image) throw fail(400, 'Mavzu yoki surat qo‘shing.');
   const requestId = hash(JSON.stringify(['study-uz-v2', req.user.id, topic, grade, subject, image || '']));
   const existing = await get('generated', requestId);
-  if (existing) return res.json(publicLesson(existing));
+  if (existing) return res.json(publicLesson(completeStudyRetries(existing)));
   const sampleTopic = !image && matchReadyTopic(topic, grade, subject);
   const sample = sampleTopic && catalog.find(lesson => lesson.id === sampleTopic.id);
   if (sample) return res.json(publicLesson(sample));
@@ -263,7 +263,7 @@ app.post('/api/lessons', async (req, res) => {
     lesson.createdBy = req.user.id;
     const saved = await insert('generated', lesson);
     if (!saved) await refund(quotaId);
-    res.json(publicLesson(saved || await get('generated', requestId)));
+    res.json(publicLesson(completeStudyRetries(saved || await get('generated', requestId))));
   } catch (error) {
     await refund(quotaId);
     throw error;
@@ -276,10 +276,10 @@ async function findLesson(req, id) {
   if (!req.user || !/^[a-f0-9]{64}$/.test(id)) throw fail(404, 'Dars topilmadi.');
   const lesson = await get('generated', id);
   if (!lesson) throw fail(404, 'Dars topilmadi.');
-  if (lesson.createdBy === req.user.id) return lesson;
+  if (lesson.createdBy === req.user.id) return completeStudyRetries(lesson);
   const memberships = await list('members', { userId: req.user.id });
   for (const member of memberships) {
-    if ((await list('assignments', { classId: member.classId, lessonId: id }, 1)).length) return lesson;
+    if ((await list('assignments', { classId: member.classId, lessonId: id }, 1)).length) return completeStudyRetries(lesson);
   }
   throw fail(404, 'Dars topilmadi.');
 }
@@ -338,8 +338,11 @@ app.get('/api/classes/:id/report', async (req, res) => {
   ]);
   const skills = new Map();
   const diagnoses = new Map();
+  const assignmentId = req.query.assignment;
+  if (assignmentId && !assignments.some(item => item.id === assignmentId)) throw fail(404, 'Topshiriq topilmadi.');
   const evidence = new Map(corrections.map(item => [item.id, item.attemptId]));
   for (const submission of submissions) {
+    if (assignmentId && submission.assignmentId !== assignmentId) continue;
     for (const result of submission.results) {
       const item = skills.get(result.skill) || { skill: result.skill, correct: 0, total: 0 };
       item.correct += Number(result.correct);
@@ -353,7 +356,7 @@ app.get('/api/classes/:id/report', async (req, res) => {
       }
     }
   }
-  res.json({ members: members.length, skills: [...skills.values()].sort((a,b) => a.correct / a.total - b.correct / b.total),
+  res.json({ classId: room.id, members: members.length, skills: [...skills.values()].sort((a,b) => a.correct / a.total - b.correct / b.total),
     misconceptions: [...diagnoses.values()].map(({ title, students, recovered }) => ({ title, students: students.size, recovered: recovered.size }))
       .sort((first, second) => second.students - first.students),
     completed: new Set(submissions.map(value => value.userId)).size,
