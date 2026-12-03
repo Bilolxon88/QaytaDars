@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ClipboardList, FlaskConical, GraduationCap, Mic, RotateCcw } from 'lucide-react';
 import '@fontsource-variable/newsreader/wght-italic.css';
 import { topics } from '../data/topics.js';
+import { useLandingMotion, useScrollChapter } from './landing-motion.js';
 import Optics from './optics.jsx';
 import './landing.css';
 
@@ -32,37 +33,33 @@ const lessonSteps = [
   },
 ];
 
-function LessonPagePreview({ step }) {
-  const item = lessonSteps[step];
-  const Icon = item.icon;
+const readingWords = 'Qoidani o‘rgan. Uni tajribada ko‘r, keyin yangi savolni o‘zing yech.'.split(' ');
+const labScenes = [
+  { title: 'Nur tik tushganda', detail: 'Nur chegaraga tik tushsa, uning yo‘nalishi saqlanadi. Tushish va sinish burchaklari 0° bo‘ladi.', angle: 0, medium: 'Suv' },
+  { title: 'Qiya nur suvga kirganda', detail: 'Qiya tushgan nur havodan suvga o‘tganda normalga yaqinlashadi. Burchakni surib, o‘zgarishni kuzat.', angle: 55, medium: 'Suv' },
+  { title: 'Suv o‘rniga shisha qo‘ysak', detail: 'Tushish burchagi 55° bo‘lib qoldi. Shishada sinish burchagi kichikroq chiqadi.', angle: 55, medium: 'Shisha' },
+];
+
+function LessonPagePreview({ step, pinned = false }) {
   return <div className="welcome-notebook" data-note-step={step}>
     <div className="welcome-notebook-top"><BookOpen size={18} aria-hidden="true" /> Fizika <span>{step + 1} / {lessonSteps.length}</span></div>
-    <div className="welcome-notebook-body" key={step}>
-      <Icon size={27} aria-hidden="true" />
-      <small>{item.label}</small>
-      <strong>{item.illustration}</strong>
-      <p>{item.note}</p>
-    </div>
+    <div className="welcome-notebook-stack">{lessonSteps.map(({ icon: Icon, label, illustration, note }, index) => {
+      if (!pinned && step !== index) return null;
+      return <div className="welcome-notebook-body" key={label} data-active={step === index} aria-hidden={step !== index}>
+        <Icon size={27} aria-hidden="true" />
+        <small>{label}</small><strong>{illustration}</strong><p>{note}</p>
+      </div>;
+    })}</div>
   </div>;
 }
 
 function LessonStory() {
-  const [chapter, setChapter] = useState(0);
   const steps = useRef(null);
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) setChapter(Number(entry.target.dataset.step));
-      }
-    }, { rootMargin: '-40% 0px -45% 0px' });
-    steps.current.querySelectorAll('[data-step]').forEach(step => observer.observe(step));
-    return () => observer.disconnect();
-  }, []);
+  const [chapter] = useScrollChapter(steps);
 
   return <section className="welcome-chapter welcome-story" id="dars-tartibi" aria-labelledby="welcome-story-title">
     <div className="section">
-      <h2 className="welcome-heading" id="welcome-story-title">Savoldan <em>tushunchagacha.</em></h2>
+      <h2 className="welcome-heading" id="welcome-story-title" data-reveal="">Savoldan <em>tushunchagacha.</em></h2>
       <div className="welcome-story-layout">
         <ol className="welcome-story-steps" ref={steps}>
           {lessonSteps.map((item, index) => <li key={item.title} data-step={index} data-current={index === chapter}>
@@ -72,7 +69,36 @@ function LessonStory() {
             <div className="welcome-mobile-note"><LessonPagePreview step={index} /></div>
           </li>)}
         </ol>
-        <div className="welcome-pinned-note"><LessonPagePreview step={chapter} /></div>
+        <div className="welcome-pinned-note"><LessonPagePreview step={chapter} pinned /></div>
+      </div>
+    </div>
+  </section>;
+}
+
+function LabStory() {
+  const steps = useRef(null);
+  const [chapter, selectChapter] = useScrollChapter(steps);
+  const [presetSelection, setPresetSelection] = useState(0);
+  function applyPreset(index) {
+    selectChapter(index);
+    setPresetSelection(value => value + 1);
+  }
+  return <section className="welcome-chapter welcome-lab" id="optika-tajriba" aria-labelledby="welcome-lab-title">
+    <div className="section">
+      <h2 className="welcome-heading welcome-lab-title" id="welcome-lab-title" data-reveal="">Laboratoriya</h2>
+      <div className="welcome-lab-content">
+        <ol className="welcome-lab-steps" ref={steps}>
+          {labScenes.map(({ title, detail }, index) => <li key={title} data-step={index} data-current={index === chapter}>
+            <h3>{title}</h3><p>{detail}</p>
+          </li>)}
+        </ol>
+        <div className="welcome-optics">
+          <div className="welcome-scene-controls" role="group" aria-label="Tajriba bosqichlari">
+            {['Tik nur', 'Suv', 'Shisha'].map((name, index) => <button key={name} type="button" aria-pressed={chapter === index} onClick={() => applyPreset(index)}>{name}</button>)}
+          </div>
+          <p className="welcome-scene-explanation">{labScenes[chapter].detail}</p>
+          <Optics key={presetSelection} preset={labScenes[chapter]} />
+        </div>
       </div>
     </div>
   </section>;
@@ -82,7 +108,7 @@ function TopicShelf() {
   const [selected, setSelected] = useState(topics[0]);
   return <section className="welcome-chapter welcome-topics" id="tayyor-mavzular" aria-labelledby="welcome-topics-title">
     <div className="section welcome-split">
-      <div className="welcome-copy">
+      <div className="welcome-copy" data-reveal="">
         <h2 className="welcome-heading" id="welcome-topics-title">Bugun nimani <em>o‘rganamiz?</em></h2>
         <p>Fanni tanla va tayyor darsdan boshlagin.</p>
         <div className="welcome-subjects" role="group" aria-label="Fanni tanlash">
@@ -100,12 +126,14 @@ function TopicShelf() {
 }
 
 export default function Landing({ demo }) {
+  const root = useRef(null);
+  useLandingMotion(root);
   useEffect(() => {
     const hash = window.location.hash;
     if (hash && !hash.startsWith('#/')) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, []);
 
-  return <div className="landing">
+  return <div className="landing" ref={root}>
     <section className="landing-hero" aria-labelledby="welcome-title">
       <div className="section landing-hero-inner">
         <div className="landing-intro">
@@ -122,39 +150,32 @@ export default function Landing({ demo }) {
         </a>
       </div>
     </section>
+    <section className="welcome-reading">
+      <p className="section">{readingWords.map((word, index) => <React.Fragment key={index}>
+        <span data-word="" style={{ '--word-position': index }}>{word}</span>{' '}
+      </React.Fragment>)}</p>
+    </section>
     <LessonStory />
     <section className="welcome-chapter welcome-test" id="mini-test" aria-labelledby="welcome-test-title">
       <div className="section welcome-split">
-        <div className="welcome-copy">
+        <div className="welcome-copy" data-reveal="">
           <h2 className="welcome-heading" id="welcome-test-title">Bitta savol. <em>Ikkinchi imkon.</em></h2>
           <p>Chegirma haqidagi savolni yech. Javobingga mos izohni ko‘r va shu qoidani boshqa narxda yana ishlat.</p>
           <a className="landing-secondary" href="/#/laboratoriya">Xato laboratoriyasini ochish <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
-        <div className="welcome-test-demo">{demo}</div>
+        <div className="welcome-test-demo" data-reveal="">{demo}</div>
       </div>
     </section>
-    <section className="welcome-chapter welcome-lab" id="optika-tajriba" aria-labelledby="welcome-lab-title">
-      <div className="section">
-        <h2 className="welcome-heading welcome-lab-title" id="welcome-lab-title">Laboratoriya</h2>
-        <div className="welcome-split">
-          <div className="welcome-copy">
-            <h3 className="welcome-heading">Nurni bur. <em>Farqni kuzat.</em></h3>
-            <p>Suv va shishani almashtir. Nurning tushish burchagi bir xil turganda, qaysi muhitda nur normalga ko‘proq yaqinlashadi?</p>
-            <a className="landing-secondary" href="/dars/nur/">Shu mavzuni o‘rganish <ArrowUpRight size={17} aria-hidden="true" /></a>
-          </div>
-          <Optics />
-        </div>
-      </div>
-    </section>
+    <LabStory />
     <TopicShelf />
     <section className="welcome-chapter welcome-teacher" id="ustozlar" aria-labelledby="welcome-teacher-title">
       <div className="section welcome-split">
-        <div className="welcome-copy">
+        <div className="welcome-copy" data-reveal="">
           <h2 className="welcome-heading" id="welcome-teacher-title">Sinf qayerda <em>adashayotganini ko‘r.</em></h2>
           <p>Sinf kodini o‘quvchilarga ber, topshiriq yubor va qaysi ko‘nikmani qayta tushuntirish kerakligini hisobotdan top.</p>
           <a className="landing-primary" href="/#/sinf">Sinf panelini ochish <ArrowUpRight size={18} aria-hidden="true" /></a>
         </div>
-        <div className="welcome-report">
+        <div className="welcome-report" data-reveal="">
           <h3><GraduationCap size={22} aria-hidden="true" /> O‘qituvchi paneli</h3>
           <ul>
             <li><ClipboardList size={20} aria-hidden="true" /><span><strong>Topshiriqlar</strong><small>Dars va topshirish muddatini tanlash</small></span></li>

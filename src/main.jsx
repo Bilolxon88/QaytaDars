@@ -86,7 +86,7 @@ function App() {
   const dark = theme === 'dark' || (theme === 'system' && darkSystem);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#131d19' : '#faf6eb');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#162720' : '#f3f4e9');
     localStorage.setItem('qd-theme', theme);
   }, [theme, dark]);
   useEffect(() => {
