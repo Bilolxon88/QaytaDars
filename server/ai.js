@@ -9,7 +9,7 @@ Noaniq mavzuda clarification orqali aniqlik so‘ra. Xavfli mavzuda clarificatio
 Faqat bitta ixcham JSON obyekt qaytar. Izohli kirish, kod bloki, HTML yoki LaTeX ishlatma; formulalarda ×, ÷ va √ kabi belgilar yetarli.`;
 
 const accuracyRule = [
-  'Savolning tiliga emas, so‘ralgan tushunchaga qarab fanni tanla. Agar fan berilgan bo‘lsa, o‘sha fanga mos kontekstni saqla. Fizik kattalik, kuch, tezlik yoki ko‘chish kontekstida vektor — Fizika; koordinatalar yoki vektorlar ustida matematik amallar — Geometriya. Modda va reaksiya — Kimyo; tirik organizmdagi jarayon — Biologiya; tarixiy voqea — Tarix.',
+  'Savolning tiliga emas, so‘ralgan tushunchaga qarab fanni tanla. Fan berilgan bo‘lsa, o‘sha kontekstni saqla. Kuch, tezlik, zichlik va jismning suzishi — Fizika; koordinatalar yoki vektorlar ustida matematik amallar — Geometriya. Kimyoviy reaksiya — Kimyo; tirik organizmdagi jarayon — Biologiya; tarixiy voqea — Tarix. Aniq fan mos kelsa, Tabiiy fanlar yoki Boshqa fan deb umumlashtirma.',
   'O‘quvchi so‘ragan tushunchaga bevosita javob ber. Definition — avval bitta aniq ta’rif yoki savolga bitta aniq javob; simple — shundan keyingi qisqa misol va u qoidaga nega mosligi. Batafsil rejim (detail) sababni, belgilarni yoki yechish qadamlarini ochib bersin. Hayotiy misol (example) bitta odatiy vaziyat, qoida qanday qo‘llanishi va natijani ko‘rsatsin. Matnlarni takrorlama.',
   'Fakt, sana, birlik, yo‘nalish va hisoblarni tekshir. O‘xshash tushunchalarni aniq ajrat. Tushuntirishni berilgan sinfga mosla; savolga shart bo‘lmagan murakkab atamalarni kiritma. Aniq shart kerak bo‘lsa, uni ayt. Mavzu ichida noto‘g‘ri taxmin bo‘lsa, uni to‘g‘rilab tushuntir.',
 ].join('\n');
@@ -121,18 +121,25 @@ function validateExplanation(raw, subject) {
   const detected = subject || subjects.find(item => item.toLowerCase() === candidate.toLowerCase());
   if (!detected)
     throw new LessonValidationError('Savolning fani aniqlanmadi. Yana urinib ko‘ring.', 'subject qiymatini ruxsat etilgan fanlar ro‘yxatidan tanla.');
+  const language = lessonLanguage(detected);
+  const examples = language ? bilingualExamples(raw.examples, language) : [];
+  let example;
+  try { example = teachingText(raw, 'example'); }
+  catch (error) { if (!(error instanceof LessonValidationError) || !examples.length) throw error; }
+  if (examples.length && (!example || explanationNeedsUzbek(example))) {
+    example = examples.map(item => '«' + item.phrase + '» — ' + item.meaning + '\n' + item.why).join('\n\n');
+  }
   const result = {
     title: field(raw?.title, 110), summary: field(raw?.summary, 220),
     subject: detected, definition: teachingText(raw, 'definition'),
-    simple: teachingText(raw, 'simple'), detail: teachingText(raw, 'detail'), example: teachingText(raw, 'example'),
+    simple: teachingText(raw, 'simple'), detail: teachingText(raw, 'detail'), example,
   };
   const modes = [result.simple, result.detail, result.example];
   if ([result.definition, ...modes].some(explanationNeedsUzbek))
     throw new LessonValidationError('Izoh o‘zbekcha tayyorlanmadi. Yana urinib ko‘ring.', 'Izohni o‘zbek lotin tilida yoz.');
   if (new Set(modes.map(comparablePrompt)).size !== modes.length)
     throw new LessonValidationError('Uchta tushuntirish rejimi alohida tayyorlanmadi.', 'simple, detail va example uchun uch xil, to‘ldiruvchi matn yoz.');
-  const language = lessonLanguage(detected);
-  if (language) result.examples = bilingualExamples(raw.examples, language);
+  if (examples.length) result.examples = examples;
   return result;
 }
 
@@ -198,23 +205,21 @@ function validateRetry(main, candidate, hints) {
 }
 
 function bilingualExamples(raw, language) {
-  const invalid = () => new LessonValidationError('Tarjimali misollar to‘liq tayyorlanmadi. Yana urinib ko‘ring.',
-    'examples maydonini to‘ldir: ikki turli gap, har biri uchun phrase, to‘liq o‘zbekcha meaning va tanlash sababini tushuntiradigan o‘zbekcha why.');
-  if (!Array.isArray(raw) || raw.length !== 2) throw invalid();
+  if (!Array.isArray(raw)) return [];
   const allowed = language === 'ru' ? /\p{Script=Cyrillic}/u : /[a-z]/i;
   const unwanted = language === 'ru' ? /[a-z]/i : /\p{Script=Cyrillic}/u;
-  const examples = raw.map(item => {
+  const examples = new Map();
+  for (const item of raw.slice(0, 2)) {
     const phrase = typeof item?.phrase === 'string' && item.phrase.trim().replace(/^[«“"]|[»”"]$/g, '').trim();
     const meaning = typeof item?.meaning === 'string' && item.meaning.trim();
     const why = typeof item?.why === 'string' && item.why.trim();
     if (!phrase || phrase.length > 210 || !allowed.test(phrase) || unwanted.test(phrase) ||
         !meaning || !why || meaning.length > 300 || why.length > 380 ||
         explanationNeedsUzbek(meaning) || explanationNeedsUzbek(why) || comparable(meaning) === comparable(phrase))
-      throw invalid();
-    return { phrase, meaning, why };
-  });
-  if (comparablePrompt(examples[0].phrase) === comparablePrompt(examples[1].phrase)) throw invalid();
-  return examples;
+      continue;
+    examples.set(comparablePrompt(phrase), { phrase, meaning, why });
+  }
+  return [...examples.values()];
 }
 
 export function validateLesson(raw, grade, subject) {
@@ -314,12 +319,16 @@ function parseLesson(payload, finishReason) {
   }
 }
 
-export async function generateLesson({ topic, grade, subject, image }) {
+export async function generateLesson({ topic, grade, subject, image, explanationOnly = false, savedLesson }) {
   const mode = provider();
   if (!mode) throw new AIError('Bu mavzu uchun jonli AI kerak. Hozir tayyor darslardan birini ochishingiz mumkin.', 503);
+  if (savedLesson && mode !== 'cloudflare') throw new AIError('Mashq xizmati hozir mavjud emas. Birozdan keyin yana urinib ko‘ring.', 503);
   const input = { mavzu: topic, sinf: grade, fan: subject || 'Mavzudan aniqlang' };
-  const vectorDefinition = !image && (!subject || subject === 'Fizika') && /^(?:fizikada\s+)?vektor(?:\s+kattalik)?\s+nima[?!. ]*$/i.test(topic);
+  const vectorDefinition = !image && (!subject || subject === 'Fizika') &&
+    (/^(?:fizikada\s+)?vektor(?:\s+kattalik)?\s+nima[?!. ]*$/i.test(topic) ||
+      savedLesson?.definition === vectorIntro.definition);
   const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
+  const englishQuantity = /\ba few\b/i.test(topic) && /\ba little\b/i.test(topic);
   const reference = /vektor|vector|вектор/i.test(topic)
     ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.' +
       (vectorDefinition ? ' Bu kirish savoli. Dars va testda faqat modul, yo‘nalish va skalyar bilan farqni ishlat. Vektorlarni qo‘shish, ayirish, ko‘paytma, burchak va koordinata hisobini kiritma.' : '')
@@ -327,7 +336,9 @@ export async function generateLesson({ topic, grade, subject, image }) {
       ? '\nFotosintezda xlorofill yorug‘likni yutadi. O‘simlik yorug‘lik energiyasidan foydalanib suv va karbonat angidriddan shakar hosil qiladi. Ajraladigan kislorod suvdan keladi. Agar elektron haqida so‘ralgan bo‘lsa, elektron yuqoriroq energiya holatiga o‘tishini ayt.'
       : englishTenseContrast
         ? '\nPresent Perfect (have/has + fe’lning uchinchi shakli) hozirgi natija, tajriba yoki hozirgacha davom etgan davr uchun ishlatiladi. “Yesterday”, “last week” kabi yakunlangan aniq o‘tgan vaqt bilan Past Simple ishlatiladi. Past Simple uchun vaqt har doim gapda yozilishi shart emas.'
-      : '';
+        : englishQuantity
+          ? '\n«A few» — bir nechta, sanaladigan ko‘plik otlari bilan: «a few books». «A little» — ozgina, sanalmaydigan otlar bilan: «a little water». “A” so‘zini tushirib qoldirma: «few» yoki «little» o‘zicha miqdor juda kamligini bildiradi. Asosiy ta’rifda aynan «a few» va «a little» yoz.'
+          : '';
   const isLanguage = Boolean(lessonLanguage(subject));
   const messages = [{ role: 'system', content: rule + reference + (isLanguage || !subject ? '\n' + languageTeaching : '') },
     { role: 'user', content: JSON.stringify(input), ...(mode === 'ollama' && image && { images: [image.split(',')[1]] }) }];
@@ -392,16 +403,29 @@ export async function generateLesson({ topic, grade, subject, image }) {
       ...languageBody, max_tokens: 960, response_format: lessonFormat,
       messages: [{ role: 'system', content: explanationRule + reference }, messages[1]],
     };
-    let explanation = vectorDefinition ? vectorIntro : null;
+    let explanation = savedLesson || (vectorDefinition ? vectorIntro : null);
     if (!explanation) {
+      function readExplanation(raw) {
+        const result = validateExplanation(raw, subject);
+        if (englishQuantity && (!/\ba few\b/i.test(result.definition) || !/\ba little\b/i.test(result.definition)))
+          throw new LessonValidationError('So‘ralgan iboralar javobda to‘liq berilmadi.', 'Ta’rifda aynan «a few» va «a little» birikmalarini izohla.');
+        return result;
+      }
       const shortDeadline = AbortSignal.any([signal, AbortSignal.timeout(17000)]);
       try {
-        explanation = validateExplanation(await requestLesson(explanationBody, shortDeadline), subject);
+        explanation = readExplanation(await requestLesson(explanationBody, shortDeadline));
       } catch (error) {
         if (signal.aborted || [422, 429].includes(error.status) || model === body.model) throw error;
-        explanation = validateExplanation(await requestLesson({ ...body, max_tokens: 1100, messages: explanationBody.messages }), subject);
+        const fallbackDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+        const correction = error instanceof LessonValidationError ? '\n' + error.correction : '';
+        const fallbackMessages = [{ role: 'system', content: explanationRule + reference + correction }, messages[1]];
+        explanation = readExplanation(await requestLesson({ ...body, max_tokens: 1100, messages: fallbackMessages }, fallbackDeadline));
       }
     }
+    const { title, summary, subject: detected, definition, simple, detail, example, examples } = explanation;
+    explanation = { title, summary, subject: detected, definition, simple, detail, example, ...(examples && { examples }) };
+    const readingLesson = { ...explanation, source: 'ai', grade, simple: withDefinition(simple, definition), questions: [] };
+    if (explanationOnly) return readingLesson;
     const quizBody = {
       ...languageBody, max_tokens: 1400, response_format: quizFormat,
       messages: [{ role: 'system', content: lessonQuizRule + reference },
@@ -431,17 +455,17 @@ export async function generateLesson({ topic, grade, subject, image }) {
     } catch (error) {
       if (vectorDefinition && error.status !== 429)
         return validateLesson({ ...vectorIntro, questions: vectorQuiz }, grade, subject);
-      if (signal.aborted || [422, 429].includes(error.status)) throw error;
+      if (signal.aborted || [422, 429].includes(error.status)) return readingLesson;
       const invalid = error instanceof LessonValidationError;
       const retryMessages = invalid
         ? [{ ...quizBody.messages[0], content: quizBody.messages[0].content + '\n' + error.correction }, quizBody.messages[1]] : quizBody.messages;
       const fallback = invalid || model === body.model ? quizBody : body;
+      const fallbackDeadline = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
       try {
-        return assembleQuiz(await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, signal));
+        return assembleQuiz(await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, fallbackDeadline));
       } catch (retryError) {
-        if (!(retryError instanceof LessonValidationError) || signal.aborted) throw retryError;
-        return assembleQuiz(await requestLesson({ ...quizBody, temperature: .05,
-          messages: [{ ...quizBody.messages[0], content: quizBody.messages[0].content + '\n' + retryError.correction }, quizBody.messages[1]] }, signal));
+        if (retryError instanceof AIError || retryError.name === 'TimeoutError' || retryError.name === 'AbortError' || retryError instanceof TypeError) return readingLesson;
+        throw retryError;
       }
     }
   }

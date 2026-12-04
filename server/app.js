@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { catalog, publicLesson } from '../data/catalog.js';
 import { freeDailyLessons } from '../data/plans.js';
 import { matchReadyTopic, subjects } from '../data/topics.js';
-import { get, list, save, insert, remove, consume, refund } from './store.js';
+import { get, list, save, insert, remove, consume, refund, saveLessonQuestions } from './store.js';
 import { completeStudyRetries, generateLesson, provider } from './ai.js';
 import { liveConversation } from './live-conversation.js';
 
@@ -130,6 +130,7 @@ app.use('/api/voice', liveConversation(findLesson));
 app.get('/api/lessons/:id', async (req, res) => res.json(publicLesson(await findLesson(req, req.params.id))));
 app.post('/api/attempt', async (req, res) => {
   const lesson = await findLesson(req, clean(req.body.id, 90));
+  if (!lesson.questions.length) throw fail(409, 'Bu darsning testi hali tayyor emas.');
   const { answers } = req.body;
   if (!Array.isArray(answers) || answers.length !== lesson.questions.length ||
       answers.some((answer, index) => !Number.isInteger(answer) || answer < 0 || answer >= lesson.questions[index].options.length))
@@ -257,7 +258,7 @@ app.post('/api/lessons', async (req, res) => {
   if (!await consume(quotaId, funded ? 300 : freeDailyLessons))
     throw fail(429, funded ? 'Sinfning oylik AI darslari tugadi.' : `Bugungi ${freeDailyLessons} ta yangi AI darsi ishlatildi. Saqlangan darslar ochiq.`);
   try {
-    const lesson = await generateLesson({ topic, grade, subject, image });
+    const lesson = await generateLesson({ topic, grade, subject, image, explanationOnly: req.body.explanationOnly === true });
     lesson.id = requestId;
     lesson.createdBy = req.user.id;
     const saved = await insert('generated', lesson);
@@ -267,6 +268,18 @@ app.post('/api/lessons', async (req, res) => {
     await refund(quotaId);
     throw error;
   }
+});
+
+const quizLimit = rateLimit({ windowMs: 60_000, limit: 6, keyGenerator: req => req.user.id,
+  handler: (_req, res) => res.status(429).json({ error: 'Biroz kutib, mashqni yana so‘rab ko‘r.' }) });
+app.post('/api/lessons/:id/quiz', quizLimit, async (req, res) => {
+  const lesson = await findLesson(req, req.params.id);
+  if (lesson.questions.length) return res.json(publicLesson(lesson));
+  const result = await generateLesson({ topic: lesson.title, grade: lesson.grade, subject: lesson.subject, savedLesson: lesson });
+  if (!result.questions.length) throw fail(503, 'Mashq hozir tayyorlanmadi. Dars ochiq, mashqni yana so‘rab ko‘r.');
+  const saved = await saveLessonQuestions(lesson.id, completeStudyRetries(result).questions);
+  if (!saved) throw fail(404, 'Dars topilmadi.');
+  res.json(publicLesson(saved));
 });
 
 async function findLesson(req, id) {

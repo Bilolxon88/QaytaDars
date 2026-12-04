@@ -84,6 +84,14 @@ export async function insert(bucket, value) {
   return record;
 }
 
+export async function saveLessonQuestions(id, questions) {
+  const db = await collection('generated');
+  if (db) await db.updateOne({ _id: id, questions: { $size: 0 } }, { $set: { questions } });
+  else sqlite().prepare("UPDATE records SET value=json_set(value,'$.questions',json(?)) WHERE bucket='generated' AND id=? AND json_array_length(value,'$.questions')=0")
+    .run(JSON.stringify(questions), id);
+  return get('generated', id);
+}
+
 export async function remove(bucket, id) {
   const db = await collection(bucket);
   if (db) await db.deleteOne({ _id: id });

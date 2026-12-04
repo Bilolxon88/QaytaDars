@@ -233,7 +233,7 @@ function Home() {
     if (!user) { setPending({ topic, grade, subject, image, fileName }); navigate('/kirish'); return; }
     setBusy(true);
     try {
-      const lesson = await api('/lessons', { topic, grade, subject: subject || undefined, image: image || undefined });
+      const lesson = await api('/lessons', { topic, grade, subject: subject || undefined, image: image || undefined, explanationOnly: true });
       setPending(null);
       navigate('/dars/' + lesson.id);
     } catch (error) { setError(error.message); }
@@ -396,7 +396,8 @@ function Lesson({ id, assignmentId }) {
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const lesson = data.data;
+  const [prepared, setPrepared] = useState(null);
+  const lesson = prepared?.id === data.data?.id ? prepared ?? data.data : data.data;
   const [restoring, setRestoring] = useState(Boolean(user));
   const draftQueue = useRef(Promise.resolve());
 
@@ -430,6 +431,17 @@ function Lesson({ id, assignmentId }) {
   function beginQuiz() {
     setAnswers([]); setIndex(0); setSelection(null); setResult(null); setReview(null);
     changePhase('test');
+  }
+  async function beginPractice() {
+    if (busy) return;
+    if (lesson.questions.length) { changePhase('mashq'); return; }
+    setBusy(true); setError('');
+    try {
+      const ready = await api('/lessons/' + id + '/quiz', {});
+      setPrepared(ready);
+      changePhase('mashq');
+    } catch (error) { setError(error.message); }
+    finally { setBusy(false); }
   }
   async function submitQuiz() {
     if (selection === null) return;
@@ -469,7 +481,8 @@ function Lesson({ id, assignmentId }) {
           <LanguageExamples lesson={lesson} />
           <TutorEntry lesson={lesson} />
           <Preparation lesson={lesson} questions={studyQuestions} />
-          <button className="button" onClick={() => changePhase('mashq')}>Mashqni boshlash</button></div>
+          <Alert text={error} />
+          <button className="button" disabled={busy} onClick={beginPractice}>{busy ? 'Mashq tayyorlanmoqda…' : 'Mashqni boshlash'}</button></div>
         {lesson.image && <img src={lesson.image} alt="" />}
       </article>
     </div>}

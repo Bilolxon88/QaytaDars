@@ -38,7 +38,10 @@ function foreignEnglish(text, short = false) {
 }
 
 export function explanationNeedsUzbek(text) {
-  const prose = text.replace(quotes, ' ');
+  const prose = text.replace(quotes, ' ')
+    .replace(/(?<![\p{L}\p{N}])['‘][^'’\r\n]{1,120}['’](?![\p{L}\p{N}])/gu, ' ')
+    .replace(grammarTerms, ' ')
+    .replace(/\b(?:a few|a little|a lot of)\b/gi, ' ');
   const words = latinWords(prose);
   const english = words.filter(word => englishWords.test(word)).length;
   const uzbek = words.filter(word => uzbekWords.test(word)).length;
