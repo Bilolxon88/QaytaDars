@@ -78,6 +78,16 @@ const vectorIntro = {
   example: 'Bola maktab hovlisida to‘g‘ri chiziq bo‘ylab 10 m sharqqa yurdi. Uning ko‘chish vektorining moduli 10 m, yo‘nalishi sharq. Shu vaziyatda bosib o‘tilgan masofa ham 10 m, lekin masofa yo‘nalishsiz aytiladi.',
 };
 
+const floatingIceIntro = {
+  subject: 'Fizika',
+  title: 'Nega muz suvda suzadi?',
+  summary: 'Qattiq muzning zichligi suyuq suvnikidan kichik.',
+  definition: 'Qattiq muzning zichligi suyuq suvnikidan kichik, shuning uchun muz bo‘lagi suvda suzadi.',
+  simple: 'Bir xil hajmdagi muzning massasi suvnikidan kamroq. Muz bo‘lagining bir qismi suvga botadi, qolgan qismi sathdan chiqib turadi.',
+  detail: 'Suv muzni yuqoriga itaradi. Muz suvda erkin suzib turganda bu ko‘taruvchi kuch muzning og‘irligiga teng bo‘ladi. Muz atrofidan issiqlik olganda eriydi. Qolgan qattiq qismi suzishda davom etadi, erigan qismi suv bilan aralashishi mumkin.',
+  example: 'Bir stakan iliq suvga muz tashlasang, muz bo‘lagi sathda suzgan holda asta-sekin kichrayadi. Kichrayishiga suvdan muzga o‘tayotgan issiqlik sabab bo‘ladi.',
+};
+
 const vectorQuiz = [
   ['Vektorni tanish', 'Kuch modul va yo‘nalishga ega.', 'Qaysi kattalik vektor?', ['Massa', 'Kuch', 'Harorat'], 1, 'Kuchning moduli va yo‘nalishi bor.'],
   ['Modulni topish', 'Modul vektorning son qiymatini birligi bilan ko‘rsatadi.', '«8 m janubga» ko‘chishining moduli qancha?', ['8 m', 'Janub', '8 m/s'], 0, 'Ko‘chishning moduli 8 m.'],
@@ -348,6 +358,8 @@ export async function generateLesson({ topic, grade, subject, image, explanation
   const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
   const englishQuantity = /\ba few\b/i.test(topic) && /\ba little\b/i.test(topic);
   const floatingIce = /\bmuz\w*/i.test(topic) && /\bsuv\w*/i.test(topic) && /\bsuz|\beriy|\bcho['‘’ʻ]km/i.test(topic);
+  const floatingIceDefinition = !image && (!subject || subject === 'Fizika') &&
+    /^nega muz suv(?:da| (?:betida|ustida|sathida)) (?:suzadi|(?:eriydi va )?(?:tubiga )?cho['‘’ʻ]kmaydi)[?!. ]*$/i.test(topic);
   const reference = /vektor|vector|вектор/i.test(topic)
     ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.' +
       (vectorDefinition ? ' Bu kirish savoli. Dars va testda faqat modul, yo‘nalish va skalyar bilan farqni ishlat. Vektorlarni qo‘shish, ayirish, ko‘paytma, burchak va koordinata hisobini kiritma.' : '')
@@ -424,7 +436,9 @@ export async function generateLesson({ topic, grade, subject, image, explanation
       ...languageBody, max_tokens: 960, response_format: lessonFormat,
       messages: [{ role: 'system', content: explanationRule + reference }, messages[1]],
     };
-    let explanation = savedLesson || (vectorDefinition ? vectorIntro : null);
+    let explanation = savedLesson;
+    if (!explanation && vectorDefinition) explanation = vectorIntro;
+    if (!explanation && floatingIceDefinition) explanation = floatingIceIntro;
     if (!explanation) {
       function readExplanation(raw, allowIncomplete = false) {
         const result = validateExplanation(raw, subject, allowIncomplete);
