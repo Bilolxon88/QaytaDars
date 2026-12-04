@@ -64,6 +64,24 @@ const lessonQuizRule = [teachingRule,
   'Har savol: skill, study, prompt, options (uchta farqli matn), correct (0, 1 yoki 2), explanation. study uchun qoida va boshqa misol yoz. Avval savolni yech, keyin izohdagi natija bilan correct ko‘rsatgan variantni solishtir; faqat bittasi to‘g‘ri bo‘lsin. Tarix savolida dars matnida yo‘q yilni so‘rama. Chet tilidagi gap «...» ichida bo‘lsin.',
 ].join('\n');
 
+const vectorIntro = {
+  subject: 'Fizika',
+  title: 'Vektor kattalik',
+  summary: 'Vektor kattalik modul va yo‘nalish bilan ifodalanadi.',
+  definition: 'Vektor kattalik — modulga (miqdorga) va yo‘nalishga ega fizik kattalik.',
+  simple: 'Masalan, shamol 5 m/s sharqqa esmoqda. 5 m/s uning tezlik modulini, sharq esa yo‘nalishini bildiradi.',
+  detail: 'Modul kattalikning qancha ekanini, yo‘nalish esa qaysi tomonga qaratilganini bildiradi. Kuch, tezlik va ko‘chish vektordir. Massa, harorat, bosib o‘tilgan masofa va tezlikning moduli skalyardir. «10 N» kuchning faqat modulini beradi; kuchning o‘zi vektor bo‘lib qoladi.',
+  example: 'Bola maktab hovlisida to‘g‘ri chiziq bo‘ylab 10 m sharqqa yurdi. Uning ko‘chish vektorining moduli 10 m, yo‘nalishi sharq. Shu vaziyatda bosib o‘tilgan masofa ham 10 m, lekin masofa yo‘nalishsiz aytiladi.',
+};
+
+const vectorQuiz = [
+  ['Vektorni tanish', 'Kuch modul va yo‘nalishga ega.', 'Qaysi kattalik vektor?', ['Massa', 'Kuch', 'Harorat'], 1, 'Kuchning moduli va yo‘nalishi bor.'],
+  ['Modulni topish', 'Modul vektorning son qiymatini birligi bilan ko‘rsatadi.', '«8 m janubga» ko‘chishining moduli qancha?', ['8 m', 'Janub', '8 m/s'], 0, 'Ko‘chishning moduli 8 m.'],
+  ['Yo‘nalishni topish', 'Yo‘nalish jismning qaysi tomonga ko‘chganini bildiradi.', '«4 m g‘arbga» ko‘chishida yo‘nalish qaysi?', ['Shimol', '4 m', 'G‘arb'], 2, 'Jism g‘arbga ko‘chgan.'],
+  ['Skalyarni ajratish', 'Bosib o‘tilgan masofa yo‘nalishsiz ifodalanadi.', 'Qaysi kattalik faqat miqdor bilan ifodalanadi?', ['Ko‘chish', 'Bosib o‘tilgan masofa', 'Kuch'], 1, 'Masofani aytish uchun yo‘nalish kerak emas.'],
+  ['Vektorni to‘liq ifodalash', 'Vektorni to‘liq ifodalash uchun modulni ham, yo‘nalishni ham aytish kerak.', 'Qaysi ifoda tezlikni to‘liq tasvirlaydi?', ['6 m/s shimolga', '6 m/s', 'Shimolga'], 0, '6 m/s — modul, shimol — yo‘nalish.'],
+].map(([skill, study, prompt, options, correct, explanation]) => ({ skill, study, prompt, options, correct, explanation }));
+
 export class AIError extends Error {
   constructor(message, status = 502) { super(message); this.status = status; }
 }
@@ -300,7 +318,7 @@ export async function generateLesson({ topic, grade, subject, image }) {
   const mode = provider();
   if (!mode) throw new AIError('Bu mavzu uchun jonli AI kerak. Hozir tayyor darslardan birini ochishingiz mumkin.', 503);
   const input = { mavzu: topic, sinf: grade, fan: subject || 'Mavzudan aniqlang' };
-  const vectorDefinition = /^(?:fizikada\s+)?vektor(?:\s+kattalik)?\s+nima[?!. ]*$/i.test(topic);
+  const vectorDefinition = !image && (!subject || subject === 'Fizika') && /^(?:fizikada\s+)?vektor(?:\s+kattalik)?\s+nima[?!. ]*$/i.test(topic);
   const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
   const reference = /vektor|vector|вектор/i.test(topic)
     ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.' +
@@ -374,13 +392,15 @@ export async function generateLesson({ topic, grade, subject, image }) {
       ...languageBody, max_tokens: 960, response_format: lessonFormat,
       messages: [{ role: 'system', content: explanationRule + reference }, messages[1]],
     };
-    const shortDeadline = AbortSignal.any([signal, AbortSignal.timeout(17000)]);
-    let explanation;
-    try {
-      explanation = validateExplanation(await requestLesson(explanationBody, shortDeadline), subject);
-    } catch (error) {
-      if (signal.aborted || [422, 429].includes(error.status) || model === body.model) throw error;
-      explanation = validateExplanation(await requestLesson({ ...body, max_tokens: 1100, messages: explanationBody.messages }), subject);
+    let explanation = vectorDefinition ? vectorIntro : null;
+    if (!explanation) {
+      const shortDeadline = AbortSignal.any([signal, AbortSignal.timeout(17000)]);
+      try {
+        explanation = validateExplanation(await requestLesson(explanationBody, shortDeadline), subject);
+      } catch (error) {
+        if (signal.aborted || [422, 429].includes(error.status) || model === body.model) throw error;
+        explanation = validateExplanation(await requestLesson({ ...body, max_tokens: 1100, messages: explanationBody.messages }), subject);
+      }
     }
     const quizBody = {
       ...languageBody, max_tokens: 1400, response_format: quizFormat,
@@ -393,7 +413,7 @@ export async function generateLesson({ topic, grade, subject, image }) {
           ? { ...question, study: explanation.detail } : question) : quiz?.questions;
       const lesson = validateLesson({ ...explanation, questions }, grade, subject);
       if (vectorDefinition && lesson.questions.some(question =>
-        /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shil|qo['‘’ʻ]shish|ayirish|°|[×·]/iu.test(question.prompt) ||
+        /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shil|qo['‘’ʻ]shish|ayirish|°|√|[×·]/iu.test(question.prompt + ' ' + question.options[question.correct]) ||
         /\bskalyar\b/i.test(question.prompt) && /^(?:«|")?(?:kuch|ko['‘’ʻ]chish)\b/iu.test(question.options[question.correct])))
         throw new LessonValidationError('Test vektor mavzusining kirish darajasidan chiqib ketdi.', 'Faqat modul, yo‘nalish, kuch, ko‘chish va skalyar bilan farq haqida so‘ra.');
       if (lesson.subject === 'Ingliz tili' && englishTenseContrast) {
@@ -409,6 +429,8 @@ export async function generateLesson({ topic, grade, subject, image }) {
     try {
       return assembleQuiz(await requestLesson(quizBody, quizDeadline));
     } catch (error) {
+      if (vectorDefinition && error.status !== 429)
+        return validateLesson({ ...vectorIntro, questions: vectorQuiz }, grade, subject);
       if (signal.aborted || [422, 429].includes(error.status)) throw error;
       const invalid = error instanceof LessonValidationError;
       const retryMessages = invalid
