@@ -244,7 +244,7 @@ app.post('/api/lessons', async (req, res) => {
       !/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(image)))
     throw fail(400, 'JPG, PNG yoki WebP formatidagi 2 MB gacha rasm yuklang.');
   if (topic.length < 3 && !image) throw fail(400, 'Mavzu yoki surat qo‘shing.');
-  const requestId = hash(JSON.stringify(['study-uz-v4', req.user.id, topic, grade, subject, image || '']));
+  const requestId = hash(JSON.stringify(['study-uz-v5', req.user.id, topic, grade, subject, image || '']));
   const existing = await get('generated', requestId);
   if (existing) return res.json(publicLesson(completeStudyRetries(existing)));
   const sampleTopic = !image && matchReadyTopic(topic, grade, subject);

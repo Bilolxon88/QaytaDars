@@ -28,7 +28,7 @@ Javob shakli: {"retries":[{"index":0,"prompt":"...","answer":"...","distractors"
 Har mashq study matnida o‘rgatilgan ko‘nikmani boshqa sonlar, ma’lumotlar yoki vaziyat bilan tekshirsin. Asosiy savolni takrorlama yoki faqat so‘zlarini almashtirma. Savolni yechib, yagona to‘g‘ri javobning to‘liq matnini answer maydoniga yoz. distractors ichiga ikki xil xato javobni yoz. Izohdagi natija answer bilan mos bo‘lsin. Izoh va ikkita ishora qisqa bo‘lsin.`;
 
 const languageTeaching = [
-  'Til darsida o‘quvchining savoliga bevosita javob ber. definition da qachon qaysi shakl tanlanishini ayt, simple da buni bir qisqa misol bilan ko‘rsat. detail da tanlash belgisi va odatiy bitta xatoni tushuntir. Yangi atamani sodda so‘zda izohla. Asossiz “har doim” qoidalarini yozma.',
+  'Til darsida o‘quvchining savoliga bevosita javob ber. Definition maydonida qachon qaysi shakl tanlanishini avval o‘zbekcha qoida bilan ayt. Misol yoki tarjimaning o‘zi qoida bo‘la olmaydi. Simple maydonida buni bitta qisqa misol bilan ko‘rsat. Detail maydonida tanlash belgisi va odatiy bitta xatoni tushuntir. Yangi atamani sodda so‘zda izohla. Asossiz “har doim” qoidalarini yozma.',
   'Ingliz yoki rus darsida examples nomli ikki elementli ro‘yxat ham kerak: [{"phrase":"asl tildagi oddiy to‘liq gap","meaning":"har bir muhim so‘zi saqlangan o‘zbekcha tarjima","why":"tanlangan shaklning aniq sababi"}]. Solishtirish savolida har shakl uchun bittadan. Masalan: {"phrase":"I have finished my homework.","meaning":"Uy vazifamni tugatib bo‘ldim.","why":"Vazifa hozir tayyor; gap shu natijani aytyapti."}. Shu namunani faqat unga aloqador darsda ishlat.',
   'Ruscha misolda ё yoki е, jins va qo‘shimchalarga e’tibor ber. Testda «...» ichidagi gapning mazmuni faqat bitta javobga mos kelsin. Har study va explanation uchun bitta aniq jumla kifoya.',
 ].join('\n');
@@ -86,6 +86,16 @@ const floatingIceIntro = {
   simple: 'Bir xil hajmdagi muzning massasi suvnikidan kamroq. Muz bo‘lagining bir qismi suvga botadi, qolgan qismi sathdan chiqib turadi.',
   detail: 'Suv muzni yuqoriga itaradi. Muz suvda erkin suzib turganda bu ko‘taruvchi kuch muzning og‘irligiga teng bo‘ladi. Muz atrofidan issiqlik olganda eriydi. Qolgan qattiq qismi suzishda davom etadi, erigan qismi suv bilan aralashishi mumkin.',
   example: 'Bir stakan iliq suvga muz tashlasang, muz bo‘lagi sathda suzgan holda asta-sekin kichrayadi. Kichrayishiga suvdan muzga o‘tayotgan issiqlik sabab bo‘ladi.',
+};
+
+const englishQuantityIntro = {
+  subject: 'Ingliz tili',
+  title: '«A few» va «a little» qachon ishlatiladi?',
+  summary: 'Ot sanaladigan bo‘lsa «a few», sanalmaydigan bo‘lsa «a little» ishlatiladi.',
+  definition: '«A few» — bir nechta, sanaladigan ko‘plikdagi otlar bilan ishlatiladi. «A little» — ozgina, sanalmaydigan otlar bilan ishlatiladi.',
+  simple: 'Olmalarni sanay olamiz: «a few apples» — bir nechta olma. Suvni bu gapda miqdor sifatida aytamiz: «a little water» — ozgina suv.',
+  detail: 'Otni bir, ikki yoki uch deb shu shaklida sanay olishingni tekshir. «Books» sanaladi, shuning uchun «a few books». «Sugar» bu ma’noda sanalmaydi, shuning uchun «a little sugar». Shakarni qoshiqda sanasak, «a few spoons of sugar» deyish mumkin: bu yerda qoshiqlar sanaladi.',
+  example: 'Do‘konda «I bought a few apples» — Men bir nechta olma sotib oldim. Choy tayyorlayotganda «I need a little sugar» — Menga ozgina shakar kerak.',
 };
 
 const vectorQuiz = [
@@ -357,6 +367,8 @@ export async function generateLesson({ topic, grade, subject, image, explanation
       savedLesson?.definition === vectorIntro.definition);
   const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
   const englishQuantity = /\ba few\b/i.test(topic) && /\ba little\b/i.test(topic);
+  const englishQuantityDefinition = !image && (!subject || subject === 'Ingliz tili') &&
+    /^(?:when (?:do|should) (?:i|we) use|what(?: is|['’]s) the difference between) a few and a little(?: in english)?[?!. ]*$/i.test(topic);
   const floatingIce = /\bmuz\w*/i.test(topic) && /\bsuv\w*/i.test(topic) && /\bsuz|\beriy|\bcho['‘’ʻ]km/i.test(topic);
   const floatingIceDefinition = !image && (!subject || subject === 'Fizika') &&
     /^nega muz suv(?:da| (?:betida|ustida|sathida)) (?:suzadi|(?:eriydi va )?(?:tubiga )?cho['‘’ʻ]kmaydi)[?!. ]*$/i.test(topic);
@@ -439,6 +451,7 @@ export async function generateLesson({ topic, grade, subject, image, explanation
     let explanation = savedLesson;
     if (!explanation && vectorDefinition) explanation = vectorIntro;
     if (!explanation && floatingIceDefinition) explanation = floatingIceIntro;
+    if (!explanation && englishQuantityDefinition) explanation = englishQuantityIntro;
     if (!explanation) {
       function readExplanation(raw, allowIncomplete = false) {
         const result = validateExplanation(raw, subject, allowIncomplete);
@@ -461,6 +474,7 @@ export async function generateLesson({ topic, grade, subject, image, explanation
           if (error.status === 429) throw error;
           const fallbackDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
           const fallbackMessages = [{ role: 'system', content: teachingRule + '\n' + accuracyRule + reference +
+            (isLanguage || !subject ? '\nTil savolida definition avval o‘zbekcha qoidani aytsin, inglizcha yoki ruscha misol simple maydonida bo‘lsin.' : '') +
             (error instanceof LessonValidationError ? '\n' + error.correction : '') +
             '\nFaqat title, subject, definition va simple yoz. definition — savolga aniq javob. simple — uni ko‘rsatadigan bitta qisqa misol.' }, messages[1]];
           const fallback = model === body.model ? languageBody : body;
