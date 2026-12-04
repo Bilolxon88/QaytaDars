@@ -393,7 +393,8 @@ export async function generateLesson({ topic, grade, subject, image }) {
           ? { ...question, study: explanation.detail } : question) : quiz?.questions;
       const lesson = validateLesson({ ...explanation, questions }, grade, subject);
       if (vectorDefinition && lesson.questions.some(question =>
-        /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shish|ayirish|°|[×·]/iu.test(question.prompt)))
+        /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shil|qo['‘’ʻ]shish|ayirish|°|[×·]/iu.test(question.prompt) ||
+        /\bskalyar\b/i.test(question.prompt) && /^(?:«|")?(?:kuch|ko['‘’ʻ]chish)\b/iu.test(question.options[question.correct])))
         throw new LessonValidationError('Test vektor mavzusining kirish darajasidan chiqib ketdi.', 'Faqat modul, yo‘nalish, kuch, ko‘chish va skalyar bilan farq haqida so‘ra.');
       if (lesson.subject === 'Ingliz tili' && englishTenseContrast) {
         const conflict = lesson.questions.some(({ prompt, options, correct }) =>
