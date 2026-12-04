@@ -366,9 +366,9 @@ function Preparation({ lesson, questions }) {
   const spoken = questions.map(({ skill, study }) => [englishSubject, russianSubject].includes(language) ? study : skill + '. ' + study).join('\n');
   return <section aria-label="Testga tayyorgarlik" className="test-preparation">
     <h2>Testdan oldin bilib ol</h2>
-    <div className="note"><Lightbulb size={21} aria-hidden="true" /><div><strong>Yechilgan misol</strong>
+    {lesson.example && <div className="note"><Lightbulb size={21} aria-hidden="true" /><div><strong>Yechilgan misol</strong>
       <p className="lesson-text">{lesson.example}</p><LessonAudio text={lesson.example} label="Misolni tingla" lesson={lesson} />
-    </div></div>
+    </div></div>}
     {questions.length > 0 && <><h3>Testda kerak bo‘ladigan qoidalar</h3>
       <LessonAudio text={spoken} label="Qoidalarni tingla" lesson={lesson} />
       <div className="study-switch"><button type="button" className="button subtle" aria-pressed={practice} onClick={() => { setPractice(!practice); setRevealed(false); }}>{practice ? 'Barcha qoidalarni ko‘rish' : 'Qoidalarni yoddan aytib ko‘rish'}</button></div>
@@ -397,7 +397,7 @@ function Lesson({ id, assignmentId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [prepared, setPrepared] = useState(null);
-  const lesson = prepared?.id === data.data?.id ? prepared ?? data.data : data.data;
+  const lesson = prepared && prepared.id === data.data?.id ? prepared : data.data;
   const [restoring, setRestoring] = useState(Boolean(user));
   const draftQueue = useRef(Promise.resolve());
 
@@ -466,21 +466,22 @@ function Lesson({ id, assignmentId }) {
   const assignment = assignmentLoad.data.find(item => item.id === assignmentId);
   const nextMistake = result?.results.find(item => !item.correct && item.index > (review?.index ?? -1));
   const studyQuestions = lesson.questions.filter(question => question.study);
+  const availableModes = readingStyles.filter(([value]) => lesson[value]);
   const practiceQuestion = lesson.questions.find(question => question.retryAvailable !== false) ?? lesson.questions[0];
   return <section className="section page lesson-page" data-tone={topicTone(lesson.subject)} data-phase={phase}>
     <a className="back" href={assignmentId ? '#/sinf' : '#/mavzular'}><ChevronLeft size={17} />{assignmentId ? 'Sinf topshiriqlari' : 'Mavzular'}</a>
     {assignment && <p className="assignment-note"><ClipboardList size={17} /> {assignment.className} · {dueText(assignment.due)}</p>}
     <ol className="steps" aria-label="Dars bosqichlari">{['Dars','Mashq','Test','Natija','Qayta mashq'].slice(0, phaseIndex > 2 ? phaseIndex + 1 : 3).map((text,i) => <li key={text} className={i === phaseIndex ? 'current' : i < phaseIndex ? 'done' : ''} aria-current={i === phaseIndex ? 'step' : undefined}><span>{i < phaseIndex ? <Check size={16} /> : i + 1}</span>{text}</li>)}</ol>
     {phase === 'dars' && <div className="reading-layout">
-      <aside className="reading-nav"><strong>Tushuntirish uslubi</strong>{readingStyles.map(([value,label]) => <button className={mode === value ? 'selected' : ''} aria-pressed={mode === value} key={value} onClick={() => setMode(value)}>{label}</button>)}</aside>
+      <aside className="reading-nav"><strong>Tushuntirish uslubi</strong>{availableModes.map(([value,label]) => <button className={mode === value ? 'selected' : ''} aria-pressed={mode === value} key={value} onClick={() => setMode(value)}>{label}</button>)}</aside>
       <article className="reading-card">
         <div><span className="tag">{lesson.subject} · {lesson.grade}-sinf</span><h1>{lesson.title}</h1>
-          <div className="segments reading-tabs" aria-label="Tushuntirish uslubi">{readingStyles.map(([value,label]) => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{label}</button>)}</div>
+          <div className="segments reading-tabs" aria-label="Tushuntirish uslubi">{availableModes.map(([value,label]) => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{label}</button>)}</div>
           <div className="lesson-text">{lesson[mode]}</div>
           <LessonAudio text={lesson[mode]} label="Darsni tingla" lesson={lesson} />
           <LanguageExamples lesson={lesson} />
           <TutorEntry lesson={lesson} />
-          <Preparation lesson={lesson} questions={studyQuestions} />
+          {(lesson.example || studyQuestions.length > 0) && <Preparation lesson={lesson} questions={studyQuestions} />}
           <Alert text={error} />
           <button className="button" disabled={busy} onClick={beginPractice}>{busy ? 'Mashq tayyorlanmoqda…' : 'Mashqni boshlash'}</button></div>
         {lesson.image && <img src={lesson.image} alt="" />}

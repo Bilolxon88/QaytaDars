@@ -11,7 +11,7 @@ Faqat bitta ixcham JSON obyekt qaytar. Izohli kirish, kod bloki, HTML yoki LaTeX
 const accuracyRule = [
   'Savolning tiliga emas, so‘ralgan tushunchaga qarab fanni tanla. Fan berilgan bo‘lsa, o‘sha kontekstni saqla. Kuch, tezlik, zichlik va jismning suzishi — Fizika; koordinatalar yoki vektorlar ustida matematik amallar — Geometriya. Kimyoviy reaksiya — Kimyo; tirik organizmdagi jarayon — Biologiya; tarixiy voqea — Tarix. Aniq fan mos kelsa, Tabiiy fanlar yoki Boshqa fan deb umumlashtirma.',
   'O‘quvchi so‘ragan tushunchaga bevosita javob ber. Definition — avval bitta aniq ta’rif yoki savolga bitta aniq javob; simple — shundan keyingi qisqa misol va u qoidaga nega mosligi. Batafsil rejim (detail) sababni, belgilarni yoki yechish qadamlarini ochib bersin. Hayotiy misol (example) bitta odatiy vaziyat, qoida qanday qo‘llanishi va natijani ko‘rsatsin. Matnlarni takrorlama.',
-  'Fakt, sana, birlik, yo‘nalish va hisoblarni tekshir. O‘xshash tushunchalarni aniq ajrat. Tushuntirishni berilgan sinfga mosla; savolga shart bo‘lmagan murakkab atamalarni kiritma. Aniq shart kerak bo‘lsa, uni ayt. Mavzu ichida noto‘g‘ri taxmin bo‘lsa, uni to‘g‘rilab tushuntir.',
+  'Fakt, sana, birlik, yo‘nalish va hisoblarni tekshir. O‘xshash tushunchalarni aniq ajrat. Har bir misoldagi natijani ta’rifdagi qoida bilan solishtir. Qaysi miqdor katta yoki kichikligini aytganda ikkala narsa nomini yoz va tartibini tekshir. Tushuntirishni berilgan sinfga mosla; savolga shart bo‘lmagan murakkab atamalarni kiritma. Aniq shart kerak bo‘lsa, uni ayt. Mavzu ichida noto‘g‘ri taxmin bo‘lsa, uni to‘g‘rilab tushuntir.',
 ].join('\n');
 
 const rule = `${teachingRule}
@@ -53,6 +53,10 @@ const lessonFormat = jsonFormat('qaytadars_explanation', { anyOf: [
   shape({ clarification: text }),
   shape({ ...lessonText, subject: subjectField(schoolSubjects) }),
   shape({ ...lessonText, subject: subjectField(languageSubjects), examples: exampleList }),
+] });
+const shortAnswerFormat = jsonFormat('qaytadars_short_answer', { anyOf: [
+  shape({ clarification: text }),
+  shape({ title: text, subject: subjectField(subjects), definition: text, simple: text }),
 ] });
 const quizFormat = jsonFormat('qaytadars_language_quiz',
   shape({ questions: sequenceOf(shape({ skill: text, study: text, ...quizShape }), 5) }));
@@ -115,28 +119,41 @@ function teachingText(raw, name) {
     name + ' maydoni uchun o‘zbekcha tushuntirishni bitta JSON satr qiymatiga yoz. Boshqa majburiy maydonlarni ham saqla.');
 }
 
-function validateExplanation(raw, subject) {
+function validateExplanation(raw, subject, allowIncomplete = false) {
   if (raw?.clarification) throw new AIError(field(raw.clarification, 240), 422);
+  if (!raw || typeof raw !== 'object') throw new LessonValidationError('AI izohi kelmadi.', 'Izohni JSON obyektida qaytar.');
   const candidate = speechSubject(typeof raw?.subject === 'string' ? raw.subject.trim() : '');
   const detected = subject || subjects.find(item => item.toLowerCase() === candidate.toLowerCase());
   if (!detected)
     throw new LessonValidationError('Savolning fani aniqlanmadi. Yana urinib ko‘ring.', 'subject qiymatini ruxsat etilgan fanlar ro‘yxatidan tanla.');
   const language = lessonLanguage(detected);
   const examples = language ? bilingualExamples(raw.examples, language) : [];
-  let example;
-  try { example = teachingText(raw, 'example'); }
-  catch (error) { if (!(error instanceof LessonValidationError) || !examples.length) throw error; }
-  if (examples.length && (!example || explanationNeedsUzbek(example))) {
+  function readMode(name, optional = allowIncomplete) {
+    try {
+      const value = teachingText(raw, name);
+      if (!explanationNeedsUzbek(value)) return value;
+      if (!optional) throw new LessonValidationError('Izoh o‘zbekcha tayyorlanmadi.', 'Izohni o‘zbek lotin tilida yoz.');
+    } catch (error) {
+      if (!(error instanceof LessonValidationError) || !optional) throw error;
+    }
+    return '';
+  }
+  const definition = readMode('definition') || readMode('simple', false);
+  const simple = readMode('simple');
+  let detail = readMode('detail');
+  let example = readMode('example', allowIncomplete || examples.length > 0);
+  if (examples.length && !example) {
     example = examples.map(item => '«' + item.phrase + '» — ' + item.meaning + '\n' + item.why).join('\n\n');
   }
+  if (allowIncomplete) {
+    if ([definition, simple].some(value => comparablePrompt(value) === comparablePrompt(detail))) detail = '';
+    if ([definition, simple, detail].some(value => comparablePrompt(value) === comparablePrompt(example))) example = '';
+  }
   const result = {
-    title: field(raw?.title, 110), summary: field(raw?.summary, 220),
-    subject: detected, definition: teachingText(raw, 'definition'),
-    simple: teachingText(raw, 'simple'), detail: teachingText(raw, 'detail'), example,
+    title: field(raw?.title, 110), summary: allowIncomplete && !raw.summary ? definition.slice(0, 220) : field(raw.summary, 220),
+    subject: detected, definition, simple, detail, example,
   };
-  const modes = [result.simple, result.detail, result.example];
-  if ([result.definition, ...modes].some(explanationNeedsUzbek))
-    throw new LessonValidationError('Izoh o‘zbekcha tayyorlanmadi. Yana urinib ko‘ring.', 'Izohni o‘zbek lotin tilida yoz.');
+  const modes = [simple, detail, example].filter(Boolean);
   if (new Set(modes.map(comparablePrompt)).size !== modes.length)
     throw new LessonValidationError('Uchta tushuntirish rejimi alohida tayyorlanmadi.', 'simple, detail va example uchun uch xil, to‘ldiruvchi matn yoz.');
   if (examples.length) result.examples = examples;
@@ -144,6 +161,7 @@ function validateExplanation(raw, subject) {
 }
 
 function withDefinition(mode, definition) {
+  if (!mode) return definition;
   return comparablePrompt(mode).startsWith(comparablePrompt(definition)) ? mode : definition + '\n\n' + mode;
 }
 
@@ -222,12 +240,12 @@ function bilingualExamples(raw, language) {
   return [...examples.values()];
 }
 
-export function validateLesson(raw, grade, subject) {
+export function validateLesson(raw, grade, subject, allowIncomplete = false) {
   if (raw?.clarification) throw new AIError(field(raw.clarification, 240), 422);
   if (!Array.isArray(raw?.questions) || raw.questions.length !== 5)
     throw new LessonValidationError('Darsda beshta savol tayyorlanmadi. Yana urinib ko‘ring.',
       'Aynan beshta asosiy savol va har biriga bittadan retry savoli yoz.');
-  const { definition, ...explanation } = validateExplanation(raw, subject);
+  const { definition, ...explanation } = validateExplanation(raw, subject, allowIncomplete);
   const lesson = {
     id: randomUUID(), grade, source: 'ai', ...explanation,
     simple: withDefinition(explanation.simple, definition),
@@ -329,6 +347,7 @@ export async function generateLesson({ topic, grade, subject, image, explanation
       savedLesson?.definition === vectorIntro.definition);
   const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
   const englishQuantity = /\ba few\b/i.test(topic) && /\ba little\b/i.test(topic);
+  const floatingIce = /\bmuz\w*/i.test(topic) && /\bsuv\w*/i.test(topic) && /\bsuz|\beriy|\bcho['‘’ʻ]km/i.test(topic);
   const reference = /vektor|vector|вектор/i.test(topic)
     ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.' +
       (vectorDefinition ? ' Bu kirish savoli. Dars va testda faqat modul, yo‘nalish va skalyar bilan farqni ishlat. Vektorlarni qo‘shish, ayirish, ko‘paytma, burchak va koordinata hisobini kiritma.' : '')
@@ -338,7 +357,9 @@ export async function generateLesson({ topic, grade, subject, image, explanation
         ? '\nPresent Perfect (have/has + fe’lning uchinchi shakli) hozirgi natija, tajriba yoki hozirgacha davom etgan davr uchun ishlatiladi. “Yesterday”, “last week” kabi yakunlangan aniq o‘tgan vaqt bilan Past Simple ishlatiladi. Past Simple uchun vaqt har doim gapda yozilishi shart emas.'
         : englishQuantity
           ? '\n«A few» — bir nechta, sanaladigan ko‘plik otlari bilan: «a few books». «A little» — ozgina, sanalmaydigan otlar bilan: «a little water». “A” so‘zini tushirib qoldirma: «few» yoki «little» o‘zicha miqdor juda kamligini bildiradi. Asosiy ta’rifda aynan «a few» va «a little» yoz.'
-          : '';
+          : floatingIce
+            ? '\nMuzning zichligi suyuq suvnikidan kichik: bir xil hajmdagi muzning massasi kamroq. Shuning uchun qattiq muz bo‘lagi suzadi. Muz atrofidan issiqlik olganda eriydi. Qolgan qattiq muz suzishda davom etadi, erigan qismi esa suyuq suvga aylanadi va atrofdagi suv bilan aralashishi mumkin. Ta’rifda, misolda va testda qattiq muz bilan erigan suvni ajrat.'
+            : '';
   const isLanguage = Boolean(lessonLanguage(subject));
   const messages = [{ role: 'system', content: rule + reference + (isLanguage || !subject ? '\n' + languageTeaching : '') },
     { role: 'user', content: JSON.stringify(input), ...(mode === 'ollama' && image && { images: [image.split(',')[1]] }) }];
@@ -405,21 +426,33 @@ export async function generateLesson({ topic, grade, subject, image, explanation
     };
     let explanation = savedLesson || (vectorDefinition ? vectorIntro : null);
     if (!explanation) {
-      function readExplanation(raw) {
-        const result = validateExplanation(raw, subject);
+      function readExplanation(raw, allowIncomplete = false) {
+        const result = validateExplanation(raw, subject, allowIncomplete);
         if (englishQuantity && (!/\ba few\b/i.test(result.definition) || !/\ba little\b/i.test(result.definition)))
           throw new LessonValidationError('So‘ralgan iboralar javobda to‘liq berilmadi.', 'Ta’rifda aynan «a few» va «a little» birikmalarini izohla.');
         return result;
       }
       const shortDeadline = AbortSignal.any([signal, AbortSignal.timeout(17000)]);
+      let first;
       try {
-        explanation = readExplanation(await requestLesson(explanationBody, shortDeadline));
+        first = await requestLesson(explanationBody, shortDeadline);
+        explanation = readExplanation(first);
       } catch (error) {
-        if (signal.aborted || [422, 429].includes(error.status) || model === body.model) throw error;
-        const fallbackDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
-        const correction = error instanceof LessonValidationError ? '\n' + error.correction : '';
-        const fallbackMessages = [{ role: 'system', content: explanationRule + reference + correction }, messages[1]];
-        explanation = readExplanation(await requestLesson({ ...body, max_tokens: 1100, messages: fallbackMessages }, fallbackDeadline));
+        if (signal.aborted || error.status === 422) throw error;
+        if (error instanceof LessonValidationError) {
+          try { explanation = readExplanation(first, true); }
+          catch (partialError) { if (!(partialError instanceof LessonValidationError)) throw partialError; }
+        }
+        if (!explanation) {
+          if (error.status === 429) throw error;
+          const fallbackDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+          const fallbackMessages = [{ role: 'system', content: teachingRule + '\n' + accuracyRule + reference +
+            (error instanceof LessonValidationError ? '\n' + error.correction : '') +
+            '\nFaqat title, subject, definition va simple yoz. definition — savolga aniq javob. simple — uni ko‘rsatadigan bitta qisqa misol.' }, messages[1]];
+          const fallback = model === body.model ? languageBody : body;
+          explanation = readExplanation(await requestLesson({ ...fallback, max_tokens: 750,
+            response_format: shortAnswerFormat, messages: fallbackMessages }, fallbackDeadline), true);
+        }
       }
     }
     const { title, summary, subject: detected, definition, simple, detail, example, examples } = explanation;
@@ -434,8 +467,8 @@ export async function generateLesson({ topic, grade, subject, image, explanation
     function assembleQuiz(quiz) {
       const questions = Array.isArray(quiz?.questions) ? quiz.questions.map(question =>
         question && (typeof question.study !== 'string' || !question.study.trim())
-          ? { ...question, study: explanation.detail } : question) : quiz?.questions;
-      const lesson = validateLesson({ ...explanation, questions }, grade, subject);
+          ? { ...question, study: explanation.detail || explanation.definition } : question) : quiz?.questions;
+      const lesson = validateLesson({ ...explanation, questions }, grade, subject, true);
       if (vectorDefinition && lesson.questions.some(question =>
         /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shil|qo['‘’ʻ]shish|ayirish|°|√|[×·]/iu.test(question.prompt + ' ' + question.options[question.correct]) ||
         /\bskalyar\b/i.test(question.prompt) && /^(?:«|")?(?:kuch|ko['‘’ʻ]chish)\b/iu.test(question.options[question.correct])))
