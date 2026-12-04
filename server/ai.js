@@ -90,7 +90,7 @@ function field(value, max = 1800) {
 
 function teachingText(raw, name) {
   const value = raw[name];
-  if (typeof value === 'string' && value.trim()) return field(value);
+  if (typeof value === 'string' && value.trim() && !/^\s*(?:\[\s*[{"]|\{\s*")/.test(value)) return field(value);
   if (Array.isArray(value) && value.length && value.every(line => typeof line === 'string' && line.trim()))
     return field(value.map(line => line.trim()).join('\n'));
   throw new LessonValidationError('Dars tushuntirishi to‘liq kelmadi. Yana urinib ko‘ring.',
@@ -300,10 +300,15 @@ export async function generateLesson({ topic, grade, subject, image }) {
   const mode = provider();
   if (!mode) throw new AIError('Bu mavzu uchun jonli AI kerak. Hozir tayyor darslardan birini ochishingiz mumkin.', 503);
   const input = { mavzu: topic, sinf: grade, fan: subject || 'Mavzudan aniqlang' };
+  const vectorDefinition = /^(?:fizikada\s+)?vektor(?:\s+kattalik)?\s+nima[?!. ]*$/i.test(topic);
+  const englishTenseContrast = /\bpresent perfect\b/i.test(topic) && /\bpast simple\b/i.test(topic);
   const reference = /vektor|vector|вектор/i.test(topic)
-    ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.'
+    ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.' +
+      (vectorDefinition ? ' Bu kirish savoli. Dars va testda faqat modul, yo‘nalish va skalyar bilan farqni ishlat. Vektorlarni qo‘shish, ayirish, ko‘paytma, burchak va koordinata hisobini kiritma.' : '')
     : /fotosintez|photosynthes|фотосинтез/i.test(topic)
       ? '\nFotosintezda xlorofill yorug‘likni yutadi. O‘simlik yorug‘lik energiyasidan foydalanib suv va karbonat angidriddan shakar hosil qiladi. Ajraladigan kislorod suvdan keladi. Agar elektron haqida so‘ralgan bo‘lsa, elektron yuqoriroq energiya holatiga o‘tishini ayt.'
+      : englishTenseContrast
+        ? '\nPresent Perfect (have/has + fe’lning uchinchi shakli) hozirgi natija, tajriba yoki hozirgacha davom etgan davr uchun ishlatiladi. “Yesterday”, “last week” kabi yakunlangan aniq o‘tgan vaqt bilan Past Simple ishlatiladi. Past Simple uchun vaqt har doim gapda yozilishi shart emas.'
       : '';
   const isLanguage = Boolean(lessonLanguage(subject));
   const messages = [{ role: 'system', content: rule + reference + (isLanguage || !subject ? '\n' + languageTeaching : '') },
@@ -386,7 +391,18 @@ export async function generateLesson({ topic, grade, subject, image }) {
       const questions = Array.isArray(quiz?.questions) ? quiz.questions.map(question =>
         question && (typeof question.study !== 'string' || !question.study.trim())
           ? { ...question, study: explanation.detail } : question) : quiz?.questions;
-      return validateLesson({ ...explanation, questions }, grade, subject);
+      const lesson = validateLesson({ ...explanation, questions }, grade, subject);
+      if (vectorDefinition && lesson.questions.some(question =>
+        /koordinat|burchak|ko['‘’ʻ]paytma|qo['‘’ʻ]shish|ayirish|°|[×·]/iu.test(question.prompt)))
+        throw new LessonValidationError('Test vektor mavzusining kirish darajasidan chiqib ketdi.', 'Faqat modul, yo‘nalish, kuch, ko‘chish va skalyar bilan farq haqida so‘ra.');
+      if (lesson.subject === 'Ingliz tili' && englishTenseContrast) {
+        const conflict = lesson.questions.some(({ prompt, options, correct }) =>
+          /\byesterday\b/i.test(prompt) && /qaysi zamon/i.test(prompt) && /kerak|ishlatiladi|ishlatasiz|qo‘llanadi/i.test(prompt) &&
+          comparable(options[correct]) === 'present perfect');
+        if (conflict)
+          throw new LessonValidationError('Ingliz tili testida zamon javobi qoidaga mos kelmadi.', 'Yakunlangan aniq vaqt, masalan yesterday, bilan Past Simple tanla.');
+      }
+      return lesson;
     }
     const quizDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
     try {
@@ -397,7 +413,13 @@ export async function generateLesson({ topic, grade, subject, image }) {
       const retryMessages = invalid
         ? [{ ...quizBody.messages[0], content: quizBody.messages[0].content + '\n' + error.correction }, quizBody.messages[1]] : quizBody.messages;
       const fallback = invalid || model === body.model ? quizBody : body;
-      return assembleQuiz(await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, signal));
+      try {
+        return assembleQuiz(await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, signal));
+      } catch (retryError) {
+        if (!(retryError instanceof LessonValidationError) || signal.aborted) throw retryError;
+        return assembleQuiz(await requestLesson({ ...quizBody, temperature: .05,
+          messages: [{ ...quizBody.messages[0], content: quizBody.messages[0].content + '\n' + retryError.correction }, quizBody.messages[1]] }, signal));
+      }
     }
   }
   try {
@@ -427,7 +449,7 @@ export async function generateLesson({ topic, grade, subject, image }) {
     const result = await requestLesson({
       ...body,
       ...(mode === 'ollama' ? { options: { ...body.options, num_predict: maxTokens } } : { max_tokens: maxTokens }),
-      messages: [{ role: 'system', content: retryRule }, { ...messages[1], content: JSON.stringify({
+      messages: [{ role: 'system', content: retryRule + reference }, { ...messages[1], content: JSON.stringify({
         sinf: grade, fan: lesson.subject, mavzu: lesson.title,
         ...(lesson.subject === 'Tarix' && { darsdagi_yillar: [...taughtYears(lesson)] }),
         questions: missing,
