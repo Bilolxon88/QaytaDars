@@ -11,7 +11,7 @@ Faqat bitta ixcham JSON obyekt qaytar. Izohli kirish, kod bloki, HTML yoki LaTeX
 const accuracyRule = [
   'Savolning tiliga emas, so‘ralgan tushunchaga qarab fanni tanla. Agar fan berilgan bo‘lsa, o‘sha fanga mos kontekstni saqla. Fizik kattalik, kuch, tezlik yoki ko‘chish kontekstida vektor — Fizika; koordinatalar yoki vektorlar ustida matematik amallar — Geometriya. Modda va reaksiya — Kimyo; tirik organizmdagi jarayon — Biologiya; tarixiy voqea — Tarix.',
   'O‘quvchi so‘ragan tushunchaga bevosita javob ber. Definition — avval bitta aniq ta’rif yoki savolga bitta aniq javob; simple — shundan keyingi qisqa misol va u qoidaga nega mosligi. Batafsil rejim (detail) sababni, belgilarni yoki yechish qadamlarini ochib bersin. Hayotiy misol (example) bitta odatiy vaziyat, qoida qanday qo‘llanishi va natijani ko‘rsatsin. Matnlarni takrorlama.',
-  'Fakt, sana, birlik, yo‘nalish va hisoblarni tekshir. O‘xshash tushunchalarni aniq ajrat. Aniq shart kerak bo‘lsa, uni ayt. Mavzu ichida noto‘g‘ri taxmin bo‘lsa, uni to‘g‘rilab tushuntir.',
+  'Fakt, sana, birlik, yo‘nalish va hisoblarni tekshir. O‘xshash tushunchalarni aniq ajrat. Tushuntirishni berilgan sinfga mosla; savolga shart bo‘lmagan murakkab atamalarni kiritma. Aniq shart kerak bo‘lsa, uni ayt. Mavzu ichida noto‘g‘ri taxmin bo‘lsa, uni to‘g‘rilab tushuntir.',
 ].join('\n');
 
 const rule = `${teachingRule}
@@ -135,9 +135,13 @@ function validateQuestion(question) {
     throw new LessonValidationError('Savollar to‘liq tayyorlanmadi. Yana urinib ko‘ring.',
       'Har bir asosiy va retry savoliga 2–4 ta farqli variant hamda correct uchun 0 dan boshlanadigan butun indeks ber.');
   }
-  const originalOptions = question.options.map(value => field(value, 200));
+  const labeledOptions = question.options.map(value => field(value, 200));
+  const optionPrefix = /^[A-D][).]\s+/;
+  const originalOptions = labeledOptions.every((option, index) => optionPrefix.test(option) && option[0] === 'ABCD'[index])
+    ? labeledOptions.map(option => option.replace(optionPrefix, '')) : labeledOptions;
   const labeledCorrect = typeof question.correct === 'string' ? question.correct.trim() : '';
-  const matches = labeledCorrect ? originalOptions.flatMap((option, index) => comparable(option) === comparable(labeledCorrect) ? [index] : []) : [];
+  const matches = labeledCorrect ? originalOptions.flatMap((option, index) =>
+    [option, labeledOptions[index]].some(value => comparable(value) === comparable(labeledCorrect)) ? [index] : []) : [];
   const correct = Number.isInteger(question.correct) ? question.correct
     : /^[0-3]$/.test(labeledCorrect) ? Number(labeledCorrect) : matches.length === 1 ? matches[0] : -1;
   if (correct < 0 || correct >= originalOptions.length)
@@ -296,11 +300,13 @@ export async function generateLesson({ topic, grade, subject, image }) {
   const mode = provider();
   if (!mode) throw new AIError('Bu mavzu uchun jonli AI kerak. Hozir tayyor darslardan birini ochishingiz mumkin.', 503);
   const input = { mavzu: topic, sinf: grade, fan: subject || 'Mavzudan aniqlang' };
-  const vectorReference = /vektor|vector|вектор/i.test(topic)
+  const reference = /vektor|vector|вектор/i.test(topic)
     ? '\nVektor misolida modul va yo‘nalishni alohida, aniq ko‘rsat. Misol: 5 m sharqqa ko‘chishda 5 m modul, sharq yo‘nalish. Masofa va tezlikning moduli skalyar; ko‘chish va tezlik vektor. Masalan, “60 km/soat” tezlikning faqat modulini bildiradi, vektor esa skalyarga aylanmaydi. Yo‘nalishni “yo‘lga qarab” kabi mavhum ibora o‘rniga sharqqa, g‘arbga yoki yuqoriga deb aniq yoz.'
-    : '';
+    : /fotosintez|photosynthes|фотосинтез/i.test(topic)
+      ? '\nFotosintezda xlorofill yorug‘likni yutadi. O‘simlik yorug‘lik energiyasidan foydalanib suv va karbonat angidriddan shakar hosil qiladi. Ajraladigan kislorod suvdan keladi. Agar elektron haqida so‘ralgan bo‘lsa, elektron yuqoriroq energiya holatiga o‘tishini ayt.'
+      : '';
   const isLanguage = Boolean(lessonLanguage(subject));
-  const messages = [{ role: 'system', content: rule + vectorReference + (isLanguage || !subject ? '\n' + languageTeaching : '') },
+  const messages = [{ role: 'system', content: rule + reference + (isLanguage || !subject ? '\n' + languageTeaching : '') },
     { role: 'user', content: JSON.stringify(input), ...(mode === 'ollama' && image && { images: [image.split(',')[1]] }) }];
   const cloudImage = mode === 'cloudflare' && image;
   let endpoint;
@@ -361,7 +367,7 @@ export async function generateLesson({ topic, grade, subject, image }) {
       ...(model.includes('gpt-oss') && { reasoning_effort: 'low' }) };
     const explanationBody = {
       ...languageBody, max_tokens: 960, response_format: lessonFormat,
-      messages: [{ role: 'system', content: explanationRule + vectorReference }, messages[1]],
+      messages: [{ role: 'system', content: explanationRule + reference }, messages[1]],
     };
     const shortDeadline = AbortSignal.any([signal, AbortSignal.timeout(17000)]);
     let explanation;
@@ -373,21 +379,25 @@ export async function generateLesson({ topic, grade, subject, image }) {
     }
     const quizBody = {
       ...languageBody, max_tokens: 1400, response_format: quizFormat,
-      messages: [{ role: 'system', content: lessonQuizRule + vectorReference },
+      messages: [{ role: 'system', content: lessonQuizRule + reference },
         { role: 'user', content: JSON.stringify({ ...input, fan: explanation.subject, dars: explanation }) }],
     };
-    const quizDeadline = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
-    try {
-      const { questions } = await requestLesson(quizBody, quizDeadline);
+    function assembleQuiz(quiz) {
+      const questions = Array.isArray(quiz?.questions) ? quiz.questions.map(question =>
+        question && (typeof question.study !== 'string' || !question.study.trim())
+          ? { ...question, study: explanation.detail } : question) : quiz?.questions;
       return validateLesson({ ...explanation, questions }, grade, subject);
+    }
+    const quizDeadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+    try {
+      return assembleQuiz(await requestLesson(quizBody, quizDeadline));
     } catch (error) {
       if (signal.aborted || [422, 429].includes(error.status)) throw error;
       const invalid = error instanceof LessonValidationError;
       const retryMessages = invalid
         ? [{ ...quizBody.messages[0], content: quizBody.messages[0].content + '\n' + error.correction }, quizBody.messages[1]] : quizBody.messages;
       const fallback = invalid || model === body.model ? quizBody : body;
-      const { questions } = await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, signal);
-      return validateLesson({ ...explanation, questions }, grade, subject);
+      return assembleQuiz(await requestLesson({ ...fallback, max_tokens: 1450, messages: retryMessages, temperature: .05 }, signal));
     }
   }
   try {
