@@ -6,6 +6,7 @@
     "dev": "node scripts/dev.js",
     "server": "node --env-file-if-exists=.env server/local.js",
     "build": "vite build",
+    "test": "node --test",
     "start": "node --env-file-if-exists=.env server/local.js",
     "school-plan": "node --env-file-if-exists=.env scripts/school-plan.js",
     "voice:setup": "node scripts/setup-voice.js"
