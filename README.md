@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Terminalda ko‘rsatilgan manzilni brauzerda oching. Odatda `http://127.0.0.1:5173`. Namoyish rejimi uchun akkaunt yoki AI kaliti shart emas. **Mavzular** sahifasida foiz, yorug‘lik sinishi, Buyuk ipak yo‘li va Present Perfect bo‘yicha darslar ochiladi. Dars holati, xatolar va sinf natijalarini saqlash uchun ro‘yxatdan o‘ting. Mahalliy ma’lumotlar `.runtime/` ichidagi SQLite bazasiga yoziladi.
+Terminalda ko‘rsatilgan manzilni brauzerda oching. Odatda `http://127.0.0.1:5173`. Namoyish rejimi akkaunt va AI kalitisiz ochiladi. **Mavzular** bo‘limida foiz, yorug‘lik sinishi, Buyuk ipak yo‘li, Present Perfect va rus tilidagi jo‘nalish kelishigi bo‘yicha tayyor darslar bor. Dars holati, xatolar va sinf natijalarini saqlash uchun ro‘yxatdan o‘ting. Mahalliy ma’lumotlar `.runtime/` ichidagi SQLite bazasiga yoziladi.
 
 ### Olimpiada uchun namoyish
 
@@ -21,7 +21,7 @@ Terminalda ko‘rsatilgan manzilni brauzerda oching. Odatda `http://127.0.0.1:51
 4. Yangi savolga **90 000 so‘m** deb javob bering. Shu xatoga mos yordam odatiy **Foiz va chegirma** darsida va yangi yozilgan **Xatolar daftari** qaydlarida ham ko‘rinadi.
 5. **Yorug‘likning sinishi** darsida nur burchagini suring. Simulyatsiya sinish burchagini Snell qonuni asosida yangilaydi.
 
-Internet yoki AI kvotasi muammo bersa, **Mavzular** bo‘limidagi tayyor darslar, testlar va qayta mashqlar ishlayveradi. Namoyishdan oldin tayyor darsni va kamida bitta jonli darsni ochib ko‘ring. To‘liq test tayyor bo‘lib, yangi qayta mashq yetishmasa, ilova qoidani ko‘rsatib davom etishga imkon beradi.
+AI xizmati vaqtincha ishlamasa yoki kvota tugasa, **Mavzular** bo‘limidagi tayyor darsdan foydalaning. Internet uzilishi mumkin bo‘lgan namoyish uchun mahalliy serverni oldindan ishga tushirib, tayyor darsni o‘sha manzilda oching. Testdagi qayta mashq hali tayyor bo‘lmasa, ilova tegishli qoidani ko‘rsatadi.
 
 ### O‘zbekcha tinglash
 
@@ -63,6 +63,16 @@ Rasmiy Ollama ishlab turganida terminalda `ollama pull qwen3.5:4b` buyrug‘ini 
 4. Deploy tugagach, `/api/health` javobidagi `ai` qiymatini tekshiring. Yangi mavzu va rasm bilan alohida sinov o‘tkazing.
 
 Cloudflare hisobidagi AI kvotasi Vercel’dan alohida. Jonli provayder konfiguratsiyasi serverda saqlanadi. Akkaunt parollari, foydalanuvchi nomi va sinf ro‘yxati modelga uzatilmaydi. Rasm yuklanganda mavzuga oid surat va savol tanlangan AI provayderiga yuboriladi. Shaxsiy ma’lumotlarni suratga qo‘shmaslik kerak. O‘quvchilar bilan ommaviy sinovdan oldin model javoblarini va maktabdagi ma’lumotlar qoidalarini ko‘rib chiqing.
+
+### Matnli AI darsini tekshirish
+
+1. O‘quvchi akkauntiga kiring. **Yangi dars** bo‘limida sinfni tanlang va **Fan: avtomatik**ni qoldiring.
+2. «When do I use there is and there are?» deb yozing va **Darsni boshlash**ni bosing. Dars fani ingliz tili, izohi o‘zbekcha bo‘lishini tekshiring.
+3. **Mashqni boshlash**ni bosing. Cloudflare ulanishida mashq dars matnidan keyin tayyorlanadi. Mashq vaqtincha tayyorlanmasa, dars sahifasida qolib, tugmani qayta bosish mumkin.
+
+### Avtomatik tekshiruvlar
+
+Loyiha terminalida `npm test` buyrug‘ini bajaring. Testlar sun’iy provayder javoblari bilan izohning mashqdan oldin ochilishini, qisqa javobga qayta so‘rovni va kvota xabarini tekshiradi. Buyruq uchun AI kaliti yoki tarmoq kerak emas.
 
 ## Tariflar
 
